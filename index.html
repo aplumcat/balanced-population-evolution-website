@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Balanced Population Evolution</title>
+  <style>
+    :root { --bg:#090b0d; --panel:#12171a; --line:#2a3438; --ink:#eef2ef; --muted:#9ba8a8; --green:#b7e36b; --cyan:#76d7d0; --orange:#f1a45d; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; line-height:1.5; }
+    body:before { content:""; position:fixed; inset:0; pointer-events:none; background:linear-gradient(90deg,rgba(183,227,107,.025),transparent 25%,transparent 75%,rgba(118,215,208,.025)); z-index:-1; }
+    .topbar { position:fixed; inset:0 0 auto; height:68px; display:flex; align-items:center; justify-content:space-between; padding:0 4vw; z-index:20; background:linear-gradient(#090b0dee,transparent); backdrop-filter:blur(10px); }
+    .brand { color:var(--green); font-size:12px; letter-spacing:.16em; text-transform:uppercase; font-weight:700; }
+    .nav { display:flex; gap:5px; overflow:auto; scrollbar-width:none; }
+    .nav a { color:var(--muted); text-decoration:none; font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding:9px 11px; border-bottom:2px solid transparent; white-space:nowrap; }
+    .nav a:hover,.nav a.active { color:var(--ink); border-color:var(--green); }
+    main { width:min(1420px,92vw); margin:auto; }
+    .hero { min-height:100vh; display:grid; place-items:center; position:relative; padding:90px 0 40px; }
+    .hero-video-wrap { position:relative; width:100%; aspect-ratio:16/9; max-height:76vh; border:1px solid #344044; box-shadow:0 24px 90px #000; overflow:hidden; background:#000; }
+    .hero-video-wrap video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .6s ease; }
+    .hero-video-wrap video.active { opacity:1; }
+    .hero-shade { position:absolute; inset:0; display:flex; align-items:flex-end; padding:0 5vw 9vh; pointer-events:none; background:linear-gradient(transparent 48%,#090b0df2 90%); }
+    .hero-copy { max-width:980px; opacity:0; transform:translateY(18px); transition:.8s ease; }
+    .hero-copy.show { opacity:1; transform:none; }
+    .eyebrow { color:var(--green); font-size:12px; letter-spacing:.18em; text-transform:uppercase; font-weight:700; }
+    h1 { font-size:clamp(1.85rem,4.1vw,4.7rem); line-height:1.04; letter-spacing:-.025em; margin:15px 0; max-width:1020px; text-transform:none; }
+    .hero-title-line { display:block; white-space:nowrap; }
+    #spStepLabel { display:none; }
+    .switcher { justify-content:space-between; }
+    @media (max-width:1050px) { h1 { font-size:clamp(1.8rem,4.2vw,4rem); } }
+    .hero-copy p { color:var(--muted); font-size:clamp(1rem,1.6vw,1.25rem); max-width:650px; margin:0; }
+    section { padding:120px 0 30px; scroll-margin-top:70px; }
+    .section-head { display:flex; gap:24px; align-items:flex-start; margin-bottom:34px; }
+    .section-num { color:var(--green); font:700 12px/1 ui-monospace,monospace; letter-spacing:.15em; padding-top:10px; }
+    h2 { font-size:clamp(2rem,4vw,4.2rem); line-height:1.02; letter-spacing:-.04em; margin:0; max-width:850px; }
+    .dek { color:var(--muted); max-width:680px; margin:15px 0 0; font-size:1.04rem; }
+    .rule { height:1px; background:var(--line); margin:26px 0 38px; }
+    .video-card { background:var(--panel); border:1px solid var(--line); overflow:hidden; }
+    .video-card video { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; }
+    .caption { padding:16px 18px 19px; }
+    .caption strong { display:block; font-size:1rem; }
+    .caption span { display:block; color:var(--muted); font-size:.88rem; margin-top:4px; }
+    #curriculum .caption .tag { color:#000; }
+    .grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+    .grid-4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; }
+    .tag { display:inline-flex; color:#101510; background:var(--green); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; padding:5px 8px; margin-bottom:11px; }
+    .tag-cyan { display:inline-flex; color:#0a1a1a; background:var(--cyan); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; padding:5px 8px; margin-bottom:11px; }
+    .callout { border-left:3px solid var(--orange); padding:18px 22px; background:#161718; color:#d9dfda; margin:24px 0; }
+    .callout b { color:var(--orange); }
+    .frame-wrap { background:#0d1113; border:1px solid var(--line); padding:10px; }
+    .frame-wrap iframe { width:100%; height:720px; border:0; display:block; background:transparent; }
+    .frame-wrap.interactive { position:relative; transition:opacity .25s ease; opacity:.56; }
+    .frame-wrap.interactive:has(> iframe:is([src^="html/selfplay_animation.html"],[src^="html/fxp_animation.html"],[src^="html/fxp_comparison.html"])) { opacity:1; }
+    .frame-wrap.interactive:hover { opacity:1; }
+    .frame-wrap.interactive:after { content:""; position:absolute; inset:0; pointer-events:none; border:1px solid transparent; transition:border-color .25s ease; }
+    .frame-wrap.interactive:hover:after { border-color:rgba(183,227,107,.55); }
+    .switcher { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:8px 0 12px; }
+    .switcher button { border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--ink); padding:9px 16px; cursor:pointer; border-radius:4px; font-size:14px; }
+    .switcher button:hover { background:rgba(183,227,107,.2); }
+    .switcher span { display:none; }
+    .selfplay-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:18px; align-items:start; padding-top:12px; }
+    .selfplay-grid > * { align-self:start; }
+    .selfplay-grid > .frame-wrap { padding:8px; }
+    .selfplay-grid > .frame-wrap iframe { height:500px; }
+    .selfplay-grid .evidence { display:flex; flex-direction:column; height:500px; box-sizing:border-box; padding:8px; }
+    .selfplay-grid .evidence .caption:first-child { padding:0 0 2px; }
+    .selfplay-grid .evidence img { width:72%; height:auto; max-height:350px; min-height:0; flex:0 1 auto; margin:-2px auto 0; aspect-ratio:639 / 519; padding:0; }
+    .selfplay-grid .evidence .caption { flex-shrink:0; }
+    .selfplay-grid .evidence .caption:last-child { padding:2px 4px 0; text-align:center; }
+    .selfplay-grid .evidence .caption:last-child span { margin-top:0; color:#c4cfcb; }
+    .selfplay-grid .type-line { color:var(--orange); }
+    .selfplay-grid .type-line .emphasis { font-weight:800; color:#ffb36f; }
+    .fxp-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start; }
+    .fxp-grid .frame-wrap iframe { height:auto; aspect-ratio:1000 / 620; }
+    .frame-wrap.comparison iframe { height:auto; aspect-ratio:1000 / 780; }
+    .fxp-support-layout { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; margin-top:24px; }
+    .fxp-support-layout .frame-wrap.comparison { width:100%; margin:0; }
+    .fxp-support-layout .results { width:100%; margin:0; }
+    .fxp-support-layout .results h2 { margin-top:0; }
+    .fxp-support-layout .result-row { grid-template-columns:1fr 1fr; }
+    .fxp-panel-title { color:var(--green); font-size:clamp(1.3rem,2.4vw,2rem); font-weight:800; letter-spacing:.08em; text-transform:uppercase; margin:0 0 10px; }
+    .evidence img { width:100%; aspect-ratio:1.15; object-fit:contain; display:block; background:transparent; padding:8px; }
+    .video-card.evidence { background:transparent; border-color:#2a3438; }
+    .results .video-card { background:transparent; border-color:#2a3438; }
+    .results { width:min(100%,1050px); margin:35px auto 0; }
+    .result-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:14px 0 24px; }
+    .result-item { min-width:0; }
+    .result-item video,.result-item img { display:block; width:100%; aspect-ratio:16/10; object-fit:contain; background:transparent; }
+    .type-line { font-size:1.22rem; line-height:1.55; }
+    .type-line span { opacity:0; display:inline; transform:translateY(7px); transition:opacity .35s ease,transform .35s ease; }
+    .delayed-type { opacity:0; }
+    .delayed-type.ready { opacity:1; }
+    .type-line.visible span { opacity:1; transform:none; }
+    .frame-label { display:flex; justify-content:space-between; gap:18px; padding:13px 5px 3px; color:var(--muted); font-size:.84rem; }
+    .frame-label b { color:var(--ink); }
+    .metric-row { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:24px 0 6px; }
+    .metric { border-top:2px solid var(--cyan); padding:12px 0; }
+    .metric b { display:block; font-size:1.2rem; }
+    .metric span { color:var(--muted); font-size:.82rem; }
+    .video-group-label { font-size:11px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--green); margin:32px 0 14px; }
+    .video-group-label.g1 { color:var(--cyan); }
+    /* hover-zoom cards */
+    .hover-grid { display:grid; gap:18px; }
+    .hover-grid.cols-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .hover-grid.cols-4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .hover-card { background:var(--panel); border:1px solid var(--line); overflow:visible; transform-style:preserve-3d; will-change:transform; transition:transform .55s cubic-bezier(.22,1,.36,1), box-shadow .55s cubic-bezier(.22,1,.36,1), z-index 0s .55s; z-index:1; position:relative; }
+    .hover-card:hover { z-index:10; transition:transform .55s cubic-bezier(.22,1,.36,1), box-shadow .55s cubic-bezier(.22,1,.36,1), z-index 0s 0s; box-shadow:0 24px 60px rgba(0,0,0,.7); }
+    .hover-card video { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; }
+    /* Q1 carousel (same as G1) */
+    .q1-carousel { position:relative; display:flex; align-items:center; gap:0; overflow:hidden; padding:8px 0 20px; }
+    .q1-track-wrap { flex:1; overflow:hidden; }
+    .q1-track { display:flex; gap:18px; will-change:transform; transition:transform .42s cubic-bezier(.4,0,.2,1); }
+    .q1-slot { flex:0 0 clamp(280px,38vw,560px); transition:opacity .42s ease; position:relative; }
+    .q1-slot .hover-card { margin:0; }
+    /* G1 carousel */
+    .g1-carousel { position:relative; display:flex; align-items:center; gap:0; overflow:hidden; padding:8px 0 20px; }
+    .car-track-wrap { flex:1; overflow:hidden; }
+    .car-track { display:flex; gap:18px; will-change:transform; transition:transform .42s cubic-bezier(.4,0,.2,1); }
+    .car-slot { flex:0 0 clamp(280px,38vw,560px); transition:opacity .42s ease; position:relative; }
+    .car-slot .hover-card { margin:0; }
+    .car-btn { flex:0 0 44px; height:44px; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--ink); border-radius:50%; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:2; transition:background .2s; }
+    .car-btn:hover { background:rgba(183,227,107,.2); border-color:var(--green); }
+    footer { border-top:1px solid var(--line); margin-top:100px; padding:34px 0 55px; color:var(--muted); font-size:.85rem; display:flex; justify-content:space-between; gap:20px; }
+    @media (max-width:800px) { .topbar { height:58px; padding:0 4vw; } .brand { display:none; } .nav { width:100%; justify-content:flex-start; } section { padding-top:88px; } .hero { padding-top:70px; min-height:94vh; } .hero-shade { padding:0 5vw 7vh; } .grid-2,.grid-3,.grid-4,.selfplay-grid,.fxp-grid,.fxp-support-layout,.hover-grid { grid-template-columns:1fr; } .frame-wrap iframe { height:560px; } .metric-row { grid-template-columns:1fr; } footer { display:block; } .hero-title-line { white-space:normal; } }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand">Multi-Agent Robot Soccer</div><nav class="nav" aria-label="Sections">
+    <a href="#videos">Videos</a><a href="#geometry">Geometry</a><a href="#selfplay">Self Play</a><a href="#fxp">FXP</a><a href="#skills">Atom Skills</a><a href="#curriculum">Curriculum</a>
+  </nav></header>
+  <main>
+    <section class="hero" id="home">
+      <div class="hero-video-wrap" id="heroWrap">
+        <video id="heroVid0" autoplay muted playsinline preload="auto" class="active"><source src="videos/g1/3v3-passsequence.mp4" type="video/mp4"></video>
+        <video id="heroVid1" muted playsinline preload="auto"><source src="videos/q1/01-3v3-16s-31s.mp4" type="video/mp4"></video>
+      </div>
+      <div class="hero-shade"><div class="hero-copy show" id="heroCopy">
+        <h1>
+          <span class="hero-title-line">Balanced Population Evolution</span>
+          <span class="hero-title-line">for Coordinated Teamplay</span>
+          <span class="hero-title-line">in Multi-Agent Soccer</span>
+        </h1>
+        <p>Learning to compete against diverse opponents and cooperate within teams.</p>
+      </div></div>
+    </section>
+
+    <section id="videos">
+      <div class="section-head"><div class="section-num">01 / TEAMPLAY</div><div>
+        <h2>Adaptive teamplay across varying team sizes</h2>
+        <p class="dek">By randomly sampling the number of players on each side during training, we obtain a unified policy capable of adapting to both symmetric and asymmetric match configurations, with one to three players per team. Coordinated behaviours emerge in response to different tactical situations.</p>
+      </div></div><div class="rule"></div>
+
+      <div class="video-group-label">Q1</div>
+      <div class="q1-carousel" id="q1Carousel">
+        <button class="car-btn" id="q1Prev" aria-label="Previous">&#8592;</button>
+        <div class="q1-track-wrap"><div class="q1-track" id="q1Track"></div></div>
+        <button class="car-btn" id="q1Next" aria-label="Next">&#8594;</button>
+      </div>
+
+      <div class="video-group-label g1" style="margin-top:36px">G1</div>
+      <div class="g1-carousel" id="g1Carousel">
+        <button class="car-btn" id="carPrev" aria-label="Previous">&#8592;</button>
+        <div class="car-track-wrap"><div class="car-track" id="carTrack"></div></div>
+        <button class="car-btn" id="carNext" aria-label="Next">&#8594;</button>
+      </div>
+    </section>
+
+    <section id="geometry"><div class="section-head"><div class="section-num">02 / GAME GEOMETRY</div><div><h2>From game geometry to population-based learning</h2><p class="dek">Strategic interactions in real-world games may exhibit non-transitivity, where outperforming one opponent does not necessarily translate into broader strategic improvement. </p></div></div><div class="rule"></div>
+      <div class="frame-wrap interactive"><iframe title="Spinning top game geometry" src="html/top.html" loading="lazy"></iframe><div class="frame-label"><b>Game geometry</b><span> Czarnecki et al,“Real World Games Look Like Spinning Tops”, https://arxiv.org/abs/2004.09468
+      </span></div></div>
+    </section>
+
+    <section id="selfplay"><div class="section-head"><div class="section-num">03 / SELF PLAY</div><div><h2>Population-based training keeps opponents changing.</h2><p class="dek">The first animation illustrates how non-transitive strategic interactions can pose challenges to self-play.</p></div></div><div class="rule"></div>
+      <div class="switcher"><button id="spPrev" aria-label="Previous self-play step">&larr;</button><span id="spStepLabel">Self Play · cycle formation</span><button id="spNext" aria-label="Next self-play step">&rarr;</button></div>
+      <div class="selfplay-grid"><div class="frame-wrap interactive"><iframe title="Self play training cycle" id="spFrame" src="html/selfplay_animation.html?mode=sp&step=start&v=3" loading="lazy"></iframe></div><div class="video-card evidence"><div class="caption"><span class="tag">In practice</span><strong class="type-line delayed-type" id="spText">Population-based training is a common approach to handling non-transitive interactions.</strong></div><img src="images/non-transitive.png" alt="Tournament win-rate heatmap in mobile-based setting"><div class="caption"><span>Tournament win-rate heatmap in mobile-based setting.</span></div></div></div>
+    </section>
+
+    <section id="fxp"><div class="section-head"><div class="section-num">04 / FXP</div><div><h2>Strong opponents can still collapse the learner.</h2><p class="dek">We modified Fictitious Cross-Play for a balanced opponent distribution</p></div></div><div class="rule"></div>
+      <div class="fxp-grid"><div><h3 class="fxp-panel-title">FXP</h3><div class="frame-wrap interactive"><iframe title="FXP original sequence" src="html/fxp_animation.html?mode=fxp" loading="lazy"></iframe></div></div><div><h3 class="fxp-panel-title">OUR MODIFICATION</h3><div class="frame-wrap interactive"><iframe title="Our modification sequence" src="html/fxp_animation.html?mode=ours" loading="lazy"></iframe></div></div></div>
+      <div class="fxp-support-layout">
+        <div>
+          <h3 class="fxp-panel-title comparison-title">Comparison of Opponent Sampling</h3>
+          <div class="frame-wrap comparison interactive"><iframe title="Comparison of Opponent Sampling" src="html/fxp_comparison.html" loading="lazy"></iframe></div>
+        </div>
+        <div class="results"><h2 style="font-size:2rem">Results</h2>
+          <div class="callout"><b>results from mobile-based setting</b></div>
+          <div class="result-row"><div class="video-card result-item"><img src="images/fxp-heatmap.png" alt="FXP tournament win-rate heatmap"><div class="caption"><strong>FXP</strong><span>Tournament win-rate heatmap</span></div></div><div class="video-card result-item"><video autoplay muted loop playsinline preload="metadata"><source src="videos/g1/marladona-ours-vs-FXP.mp4" type="video/mp4"></video><div class="caption"><strong>OURS vs. FXP</strong><span>FXP failure mode: conservative collapse.</span></div></div></div><div class="result-row"><div class="video-card result-item"><img src="images/ours-heatmap.png" alt="OURS tournament win-rate heatmap"><div class="caption"><strong>OURS</strong><span>Tournament win-rate heatmap</span></div></div><div class="video-card result-item"><video autoplay muted loop playsinline preload="metadata"><source src="videos/g1/marladona-ours-vs-sp.mp4" type="video/mp4"></video><div class="caption"><strong>OURS vs. SP</strong><span>Balanced opponent sampling preserves effective play.</span></div></div></div></div>
+      </div>
+    </section>
+
+    <section id="skills"><div class="section-head"><div class="section-num">05 / ATOM SKILLS</div><div><h2>Humanoid low-level skills make the policy playable.</h2><p class="dek">The videos show dribbling, kicking, and smooth transitions between skills.</p></div></div><div class="rule"></div>
+      <div class="video-group-label">Q1</div>
+      <div class="hover-grid cols-3">
+        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/q1-skills/dribble.mp4" type="video/mp4"></video><div class="caption"><strong>Dribble</strong><span>Close ball control under motion.</span></div></div>
+        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/q1-skills/kick.mp4" type="video/mp4"></video><div class="caption"><strong>Kick</strong><span>Ball striking and finishing.</span></div></div>
+        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/q1-skills/smooth-transition.mp4" type="video/mp4"></video><div class="caption"><strong>Smooth Transition</strong><span>Skill handoffs without breaking the play.</span></div></div>
+      </div>
+      <div class="video-group-label g1" style="margin-top:28px">G1</div>
+      <div class="hover-grid cols-3">
+        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/locomotion.mp4" type="video/mp4"></video><div class="caption"><strong>Dribble</strong><span>Close ball control under motion.</span></div></div>
+        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/dribble.mp4" type="video/mp4"></video><div class="caption"><strong>Kick</strong><span>Ball striking and finishing.</span></div></div>
+        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/smooth-transition.mp4" type="video/mp4"></video><div class="caption"><strong>Smooth Transition</strong><span>Skill handoffs without breaking the play.</span></div></div>
+      </div>
+    </section>
+
+    <section id="curriculum"><div class="section-head"><div class="section-num">06 / CURRICULUM</div><div><h2>Training grows with the game.</h2><p class="dek">Curriculum learning introduces increasingly difficult team configurations so coordination emerges with the right amount of pressure.</p></div></div><div class="rule"></div>
+      <div class="video-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/curriculum-marl.mp4" type="video/mp4"></video><div class="caption"><span class="tag">MARL training with curriculum learning</span><span>From simple matches to full teamplay.</span></div></div>
+    </section>
+
+    <footer><span>Balanced Population Evolution</span><span>Coordinated teamplay in multi-agent robot soccer</span></footer>
+  </main>
+  <script>
+    // ── Hero video switcher ───────────────────────────────────────────────────
+    const vids = [document.getElementById('heroVid0'), document.getElementById('heroVid1')];
+    let activeIdx = 0;
+    const trimStarts = [0, 17];     // Q1: skip first 1s (16→17)
+    const trimEnds   = [null, 31];
+
+    vids.forEach((video, index) => {
+      video.addEventListener('loadedmetadata', () => {
+        if (trimStarts[index] > 0) video.currentTime = trimStarts[index];
+      });
+      video.addEventListener('timeupdate', () => {
+        if (trimEnds[index] !== null && video.currentTime >= trimEnds[index]) switchHero(index);
+      });
+      video.addEventListener('ended', () => switchHero(index));
+    });
+
+    function switchHero(sourceIndex) {
+      if (sourceIndex !== activeIdx) return;
+      const prev = vids[activeIdx];
+      prev.pause();
+      prev.classList.remove('active');
+
+      activeIdx = (activeIdx + 1) % vids.length;
+      const next = vids[activeIdx];
+
+      next.currentTime = trimStarts[activeIdx];
+      next.classList.add('active');
+      next.play().catch(e => console.warn('Hero video autoplay blocked:', e));
+    }
+
+    // kick-start the first video
+    vids[0].play().catch(() => {});
+
+    // ── Video trim enforcement ────────────────────────────────────────────────
+    document.querySelectorAll('video[data-start], video[data-end]').forEach(v => {
+      const s = parseFloat(v.dataset.start || 0);
+      const e = v.dataset.end ? parseFloat(v.dataset.end) : null;
+      v.addEventListener('loadedmetadata', () => { if (s > 0) v.currentTime = s; });
+      v.addEventListener('timeupdate', () => {
+        if (v.currentTime < s) v.currentTime = s;
+        if (e !== null && v.currentTime >= e) v.currentTime = s;
+      });
+    });
+
+    // ── Q1 infinite carousel (same logic as G1) ───────────────────────────
+    (function() {
+      const Q1_ITEMS = [
+        { src: 'videos/q1/02-3v3-4s-16s.mp4',   title: '3v3', desc: 'Clear ball to opening and follow shoot',    start: 4,  end: 16 },
+        { src: 'videos/q1/01-2v2-8s-16s.mp4',   title: '2v2', desc: 'Support positioning and ball retention',      start: 8,  end: 16 },
+        { src: 'videos/q1/01-2v3-8s-end.mp4',   title: '2v3', desc: 'One-two coordination in 3v3 game',              start: 8          },
+        { src: 'videos/q1/01-3v3-16s-31s.mp4',  title: '3v3', desc: 'Passing sequence',              start: 16, end: 31 },
+        { src: 'videos/q1/02-2v2-7s-16s.mp4',   title: '2v2', desc: 'Compact shape under pressure',                start: 7,  end: 16 },
+        { src: 'videos/q1/02-1v3.mp4',           title: '1v3', desc: 'Solo take-on against overload'                            },
+        { src: 'videos/q1/06_2v3-8s-16s.mp4',   title: '2v3', desc: 'Through-ball under numerical disadvantage',  start: 8,  end: 16 },
+        { src: 'videos/q1/07_3v2-8s-16s.mp4',   title: '3v2', desc: 'Numerical advantage exploitation',           start: 8,  end: 16 },
+        { src: 'videos/q1/09-1v1.mp4',           title: '1v1', desc: 'One-on-one duel and dribble'                                    },
+        { src: 'videos/q1/09-3v3-4-16.mp4',     title: '3v3', desc: 'Through ball and compact shape under pressure',                    start: 4,  end: 16 },
+        { src: 'videos/q1/1v1-4-12.mp4',         title: '1v1', desc: 'Long ball chase and second-phase finish',                  start: 4,  end: 12 },
+        { src: 'videos/q1/2v1-0-11.mp4',         title: '2v1', desc: 'Two-on-one combination play',               start: 0,  end: 11 },
+      ];
+      buildCarousel('q1Track', 'q1Prev', 'q1Next', Q1_ITEMS, 'q1-slot');
+    })();
+
+    // ── Shared infinite carousel builder ─────────────────────────────────────
+    function buildCarousel(trackId, prevId, nextId, ITEMS, slotClass) {
+      const N = ITEMS.length;
+      const track = document.getElementById(trackId);
+      if (!track) return;
+      const SLOTS = 5;
+      const slots = [];
+      for (let s = 0; s < SLOTS; s++) {
+        const slot = document.createElement('div');
+        slot.className = slotClass;
+        slot.innerHTML = `<div class="hover-card"><video muted loop playsinline controls preload="metadata"></video><div class="caption"><strong></strong><span></span></div></div>`;
+        track.appendChild(slot);
+        slots.push(slot);
+      }
+      let current = 0, transitioning = false;
+      function mod(n, m) { return ((n % m) + m) % m; }
+      function fillSlot(slotEl, itemIdx) {
+        const item = ITEMS[mod(itemIdx, N)];
+        const vid = slotEl.querySelector('video');
+        if (vid.dataset.loadedSrc !== item.src) {
+          vid.pause();
+          vid.innerHTML = `<source src="${item.src}" type="video/mp4">`;
+          if (item.start) {
+            const onmeta = () => { vid.currentTime = item.start; vid.removeEventListener('loadedmetadata', onmeta); };
+            vid.addEventListener('loadedmetadata', onmeta);
+          }
+          if (item.end) {
+            vid.addEventListener('timeupdate', function ontu() {
+              if (vid.currentTime >= item.end) vid.currentTime = item.start || 0;
+            });
+          }
+          vid.load(); vid.play().catch(() => {});
+          vid.dataset.loadedSrc = item.src;
+        }
+        slotEl.querySelector('strong').textContent = item.title;
+        slotEl.querySelector('span').textContent   = item.desc;
+      }
+      function slotWidth() { return slots[0].offsetWidth + 18; }
+      function render() {
+        const wrap = track.parentElement;
+        const wrapW = wrap.offsetWidth;
+        const sw = slotWidth();
+        const centreOffset = wrapW / 2 - sw * 2 - slots[0].offsetWidth / 2;
+        track.style.transition = 'none';
+        track.style.transform  = `translateX(${centreOffset}px)`;
+        for (let i = 0; i < SLOTS; i++) {
+          const dist = Math.abs(i - 2);
+          fillSlot(slots[i], current + (i - 2));
+          slots[i].style.transition = 'none';
+          slots[i].style.opacity = dist === 0 ? '1' : dist === 1 ? '0.45' : '0';
+          slots[i].style.pointerEvents = dist === 0 ? 'auto' : 'none';
+        }
+      }
+      function step(dir) {
+        if (transitioning) return;
+        transitioning = true;
+        const wrap = track.parentElement;
+        const wrapW = wrap.offsetWidth;
+        const sw = slotWidth();
+        const centreOffset = wrapW / 2 - sw * 2 - slots[0].offsetWidth / 2;
+        track.style.transition = 'transform .4s cubic-bezier(.4,0,.2,1)';
+        track.style.transform  = `translateX(${centreOffset - sw * dir}px)`;
+        for (let i = 0; i < SLOTS; i++) {
+          const newDist = Math.abs((i - 2) - dir);
+          slots[i].style.transition = 'opacity .4s ease';
+          slots[i].style.opacity = newDist === 0 ? '1' : newDist === 1 ? '0.45' : '0';
+        }
+        const unlock = () => {
+          current = mod(current + dir, N);
+          render();
+          slots.forEach(s => s.style.transition = 'opacity .4s ease');
+          transitioning = false;
+        };
+        setTimeout(unlock, 410);
+      }
+      document.getElementById(prevId).addEventListener('click', () => step(-1));
+      document.getElementById(nextId).addEventListener('click', () => step(1));
+      requestAnimationFrame(() => render());
+      window.addEventListener('resize', render);
+      // attach hover-zoom after all IIFEs have run (window._attachHover set by hover IIFE)
+      setTimeout(() => {
+        const hoverFn = window._attachHover;
+        if (hoverFn) slots.forEach(s => { const c = s.querySelector('.hover-card'); if (c) hoverFn(c); });
+      }, 0);
+    }
+
+    // ── G1 infinite carousel ──────────────────────────────────────────────────
+    (function() {
+      const G1_ITEMS = [
+        { src: 'videos/g1/3v3-passsequence.mp4', title: '3v3', desc: 'Pass sequence — coordinated build-up' },
+        { src: 'videos/g1/3v3-longpass.mp4',     title: '3v3', desc: 'Long pass — switching play' },
+        { src: 'videos/g1/3v3-earlyturn.mp4',    title: '3v3', desc: 'Early turn — pressing trigger' },
+        { src: 'videos/g1/2v3-throughball.mp4',  title: '2v3', desc: 'Through ball — breaking the line' },
+        { src: 'videos/g1/2v2.mp4',              title: '2v2', desc: 'Compact shape and transition' },
+        { src: 'videos/g1/2v2-support.mp4',      title: '2v2', desc: 'Support run — third-man movement' },
+        { src: 'videos/g1/2v1-support.mp4',      title: '2v1', desc: 'Support overlap and finish' },
+        { src: 'videos/g1/1v1-tackle.mp4',title: '1v1', desc: 'Tackle — physical duel and dispossess', start: 5 },
+        { src: 'videos/g1/1v2-clear.mp4',        title: '1v2', desc: 'Clear — defending under pressure' },
+      ];
+      buildCarousel('carTrack', 'carPrev', 'carNext', G1_ITEMS, 'car-slot');
+    })();
+
+    // ── Nav active state ──────────────────────────────────────────────────────
+    const links = [...document.querySelectorAll('.nav a')];
+    const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+    const io = new IntersectionObserver(entries => entries.forEach(e => {
+      if (e.isIntersecting) links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+    }), { rootMargin: '-35% 0px -55%' });
+    sections.forEach(s => io.observe(s));
+
+    // ── Self-play stepper ─────────────────────────────────────────────────────
+    const spText = document.getElementById('spText');
+    const revealSpText = () => {
+      const words = spText.textContent.trim().split(/\s+/);
+      spText.textContent = ''; spText.classList.add('ready', 'visible');
+      words.forEach((w, i) => { const s = document.createElement('span'); s.textContent = (i ? ' ' : '') + w; if (i < 2) s.classList.add('emphasis'); spText.appendChild(s); setTimeout(() => s.style.opacity = '1', i * 72); });
+    };
+    window.addEventListener('message', e => { if (e.data?.type === 'selfplay-evidence-ready') revealSpText(); });
+    const spIds = ['start','trainPi2','pi2','trainPi3','pi3','trainPi4','pi4','cycle','inPractice','complete','pbt','fxp'];
+    let spIndex = 0;
+    function showSpStep() { document.getElementById('spFrame').src = 'html/selfplay_animation.html?mode=sp&step=' + spIds[spIndex]; }
+    document.getElementById('spPrev').onclick = () => { spIndex = Math.max(0, spIndex - 1); showSpStep(); };
+    document.getElementById('spNext').onclick = () => { spIndex = Math.min(spIds.length - 1, spIndex + 1); showSpStep(); };
+
+    // ── FXP iframe height ─────────────────────────────────────────────────────
+    window.addEventListener('message', event => {
+      if (event.data?.type !== 'web-ver-fxp-size' || !Number.isFinite(event.data.height)) return;
+      const frame = [...document.querySelectorAll('.fxp-grid iframe')].find(item => item.contentWindow === event.source);
+      if (frame && event.data.height >= 100 && event.data.height < 2000) frame.style.height = event.data.height + 'px';
+    });
+
+    // ── Hover-zoom + mouse-follow for .hover-card ─────────────────────────────
+    (function() {
+      const SCALE = 1.13;
+      function attachHover(card) {
+        if (card.dataset.hover) return;
+        card.dataset.hover = '1';
+        let raf = null, targetTx = 0, targetTy = 0, currentTx = 0, currentTy = 0, hovering = false;
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function tick() {
+          currentTx = lerp(currentTx, targetTx, 0.12);
+          currentTy = lerp(currentTy, targetTy, 0.12);
+          card.style.transform = hovering
+            ? `scale(${SCALE}) translate(${currentTx}px,${currentTy}px)`
+            : `scale(1) translate(0px,0px)`;
+          if (hovering || Math.abs(currentTx) > 0.05 || Math.abs(currentTy) > 0.05) {
+            raf = requestAnimationFrame(tick);
+          } else { currentTx = 0; currentTy = 0; card.style.transform = ''; raf = null; }
+        }
+        card.addEventListener('mouseenter', () => { hovering = true; if (!raf) raf = requestAnimationFrame(tick); });
+        card.addEventListener('mousemove', e => {
+          const r = card.getBoundingClientRect();
+          targetTx = (e.clientX - r.left - r.width  / 2) / (r.width  / 2) * 6 / SCALE;
+          targetTy = (e.clientY - r.top  - r.height / 2) / (r.height / 2) * 6 / SCALE;
+          if (!raf) raf = requestAnimationFrame(tick);
+        });
+        card.addEventListener('mouseleave', () => { hovering = false; targetTx = 0; targetTy = 0; if (!raf) raf = requestAnimationFrame(tick); });
+      }
+      // expose globally so buildCarousel can use it
+      window._attachHover = attachHover;
+      document.querySelectorAll('.hover-card').forEach(attachHover);
+    })();
+  </script>
+</body>
+</html>

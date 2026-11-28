@@ -1,0 +1,9 @@
+# Local copies that are not referenced by the website.
+# curriculum-simple.mp4 exceeds GitHub's 100 MiB file limit.
+/videos/unused/
+/videos/g1/duplicates/
+
+# Local OS/editor files.
+.DS_Store
+Thumbs.db
+__pycache__/

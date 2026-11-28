@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FXP and balanced sampling</title>
+  <style>
+    :root { --ink:#1d2930; --muted:#52615c; --paper:#fffefa; --line:#d4ddd6; --blue:#719bca; --orange:#dc9e58; --green:#28816d; --red:#c96d5b; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:320px; color:#e7eee9; background:transparent; font-family:Inter,"Segoe UI",Arial,sans-serif; }
+    button,input { font:inherit; }
+    button { cursor:pointer; }
+    button:focus-visible,input:focus-visible { outline:3px solid #8bb8d3; outline-offset:2px; }
+    .page { width:min(1048px,100%); margin:0 auto; padding:22px 24px 28px; }
+    .recording-frame { position:relative; width:min(100%,1000px); height:780px; margin:0 auto; overflow:hidden; background:transparent; border:1px solid #526866; box-shadow:none; }
+    .frame-header { position:absolute; z-index:2; top:0; left:0; right:0; height:calc(72px * var(--scene-scale,1)); display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 28px; background:#fffefaf2; border-bottom:1px solid #e0e6df; }
+    h1 { margin:0; font-size:20px; line-height:1.1; font-weight:700; letter-spacing:0; }
+    .eyebrow { margin-bottom:4px; color:#52615c; font-size:12px; font-weight:650; }
+    .frame-controls { display:flex; gap:6px; align-items:center; }
+    .icon-button { display:grid; place-items:center; width:32px; height:32px; border:1px solid var(--line); border-radius:5px; color:var(--ink); background:#fff; }
+    .icon-button:hover { background:#eff4ef; }
+    .icon-button:disabled { opacity:.4; cursor:default; }
+    #playBtn { color:#fff; background:var(--ink); border-color:var(--ink); }
+    .icon-button svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .speed-group { display:flex; gap:2px; margin-left:4px; padding-left:6px; border-left:1px solid var(--line); }
+    .speed { border:0; border-radius:4px; padding:5px 6px; color:var(--muted); background:transparent; font-size:12px; }
+    .speed[aria-pressed="true"] { color:#245c92; background:#e7eff9; }
+    .phase { justify-self:end; display:flex; align-items:center; gap:9px; min-width:208px; justify-content:flex-end; }
+    #phaseNo { display:grid; place-items:center; width:31px; height:31px; border-radius:50%; color:white; background:var(--ink); font-size:12px; font-weight:750; }
+    #phaseTitle { max-width:190px; color:#405049; font-size:13px; font-weight:700; }
+    #stage { display:block; width:100%; height:100%; }
+    #stage text { fill:var(--ink); font-family:Inter,"Segoe UI",Arial,sans-serif; }
+    #stage .panel { fill:#fffefa; stroke:#ccd6cf; stroke-width:1.2; }
+    #stage .pool-main { fill:#f4f8fd; stroke:#97b4d5; stroke-width:1.4; }
+    #stage .pool-counter { fill:#fffaf3; stroke:#d6b17f; stroke-width:1.4; }
+    #stage .pool-title { font-size:18px; font-weight:750; }
+    #stage .panel-title { font-size:20px; font-weight:750; }
+    #stage .subhead { font-size:14px; font-weight:700; }
+    #stage [data-sample-heading] { transition:y .56s cubic-bezier(.18,.78,.22,1); }
+    #stage .pool-note { fill:#52615c; font-size:10px; font-weight:600; }
+    #stage .pool-math { fill:#405049; font-family:"Cambria Math","Times New Roman",serif; font-size:12px; font-style:italic; font-weight:650; }
+    #stage .pool-math-script { fill:#405049; font-family:"Cambria Math","Times New Roman",serif; font-size:7px; font-style:italic; font-weight:650; }
+    #stage .pool-token { stroke-width:1; }
+    #stage .pool-token.main { fill:#e1ebf8; stroke:#8eafd4; }
+    #stage .pool-token.counter { fill:#fbe7ce; stroke:#d8a46d; }
+    #stage .pool-policy { font-size:12px; font-weight:700; }
+    #stage .pool-frame,#stage .pool-token-group { transform-box:fill-box; transform-origin:50% 50%; }
+    #stage .pool-frame-enter { animation:poolIn .38s ease both; }
+    #stage .pool-token-enter { animation:tokenIn .32s cubic-bezier(.2,.8,.25,1) both; }
+    #stage #pools.layer-hidden { display:none; }
+    #stage .compare-panel { fill:#fffefa; stroke:#ccd6cf; stroke-width:1.2; }
+    #stage .heat-cell { stroke:#fffefa; stroke-width:.7; transform-box:fill-box; transform-origin:50% 50%; }
+    #stage .heat-new { opacity:0; transform-box:fill-box; transform-origin:50% 50%; animation:cellIn .18s cubic-bezier(.2,.8,.25,1) both; }
+    #stage .heat-label { font-size:8.5px; font-weight:700; transition:x .56s cubic-bezier(.18,.78,.22,1),y .56s cubic-bezier(.18,.78,.22,1),opacity .36s ease; }
+    #stage .policy-label-hidden { opacity:0; visibility:hidden; }
+    #stage .policy-label-new { animation:labelIn .24s ease both; }
+    #stage .heat-legend { transition:height .56s cubic-bezier(.18,.78,.22,1); }
+    #stage .legend-label { font-size:12px; font-weight:700; fill:#405049; transition:y .56s cubic-bezier(.18,.78,.22,1); }
+    #stage .bar-main { fill:var(--blue); }
+    #stage .bar-counter { fill:var(--orange); }
+    #stage .prob-bar { transform-box:fill-box; transform-origin:50% 100%; transform:scaleY(var(--bar-scale,0)); transition:x .48s cubic-bezier(.18,.78,.22,1),y .48s cubic-bezier(.18,.78,.22,1),width .48s cubic-bezier(.18,.78,.22,1),height .48s cubic-bezier(.18,.78,.22,1),transform .48s cubic-bezier(.2,.75,.25,1),opacity .22s ease; }
+    #stage .prob-bar.bar-enter { animation:barIn .42s cubic-bezier(.2,.75,.25,1) both; }
+    #stage .sample-policy-label { fill:#52615c; font-size:8.5px; font-weight:700; text-anchor:middle; transition:x .48s cubic-bezier(.18,.78,.22,1),y .48s cubic-bezier(.18,.78,.22,1),opacity .22s ease; }
+    #stage .sample-axis { stroke:#82908a; stroke-width:1; transition:x2 .48s cubic-bezier(.18,.78,.22,1),y1 .48s cubic-bezier(.18,.78,.22,1),y2 .48s cubic-bezier(.18,.78,.22,1); }
+    #stage .floor-line { stroke:#c5514d; stroke-width:1.8; stroke-dasharray:5 4; opacity:.9; transition:x2 .48s cubic-bezier(.18,.78,.22,1),y1 .48s cubic-bezier(.18,.78,.22,1),y2 .48s cubic-bezier(.18,.78,.22,1); }
+    #stage .floor-label { fill:#b84743; font-size:12px; font-weight:750; transition:x .48s cubic-bezier(.18,.78,.22,1),y .48s cubic-bezier(.18,.78,.22,1); }
+    #stage .dominance-box { fill:none; stroke-width:2.2; }
+    #stage .dominance-box.dominant { stroke:#28816d; stroke-dasharray:6 4; }
+    #stage .dominance-box.dominated { stroke:#c5514d; stroke-dasharray:6 4; }
+    #stage .dominance-arrow { fill:none; stroke:#c5514d; stroke-width:2.2; stroke-linecap:round; marker-end:url(#arrowDom); }
+    #stage .dominance-label { fill:#a7463d; font-size:11px; font-weight:750; }
+    #stage .dominated-strike { fill:none; stroke:#1d2930; stroke-width:2; stroke-linecap:round; stroke-dasharray:300; stroke-dashoffset:300; animation:strike .48s ease forwards; }
+    #stage .prune-effects { pointer-events:none; }
+    #stage .prune-effects.prune-fade { opacity:0; transition:opacity .28s ease; }
+    #stage .heat-compact { transition:transform .56s cubic-bezier(.18,.78,.22,1),x .56s cubic-bezier(.18,.78,.22,1),y .56s cubic-bezier(.18,.78,.22,1),width .56s cubic-bezier(.18,.78,.22,1),height .56s cubic-bezier(.18,.78,.22,1),opacity .36s ease; }
+    #stage .heat-removed { opacity:0; transform:scale(.72); transition:transform .36s ease,opacity .36s ease; }
+    #stage .prune-note { fill:#52615c; font-size:11px; font-weight:700; opacity:0; animation:labelIn .24s ease .18s both; }
+    #stage .iteration-note { fill:#405049; font-size:13px; font-weight:700; }
+    #stage .layer-hidden { display:none; }
+    .progress-panel { display:flex; align-items:center; gap:12px; min-height:50px; padding:12px 4px 0; }
+    .progress-panel label,#stepCount { color:var(--muted); font-size:12px; white-space:nowrap; }
+    #timeline { width:100%; accent-color:var(--green); cursor:pointer; }
+    #stepCount { min-width:58px; text-align:right; }
+    .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+    @keyframes poolIn { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:scale(1); } }
+    @keyframes tokenIn { from { opacity:0; transform:scale(.55) translateY(7px); } to { opacity:1; transform:none; } }
+    @keyframes cellIn { from { opacity:0; transform:scale(.55); } to { opacity:1; transform:scale(1); } }
+    @keyframes barIn { from { opacity:0; transform:scaleY(0); } to { opacity:1; transform:scaleY(var(--bar-scale,0)); } }
+    @keyframes focusIn { to { opacity:1; } }
+    @keyframes labelIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes strike { to { stroke-dashoffset:0; } }
+    @keyframes drawArrow { to { stroke-dashoffset:0; } }
+    @media (max-width:760px) {
+      .page { padding:0; }
+      .recording-frame { border-left:0; border-right:0; }
+      .frame-header { height:calc(72px * var(--scene-scale,1)); padding:0 10px; grid-template-columns:1fr auto 1fr; }
+      h1 { font-size:14px; line-height:1.05; }
+      .eyebrow { font-size:8px; margin-bottom:1px; }
+      .frame-controls { gap:3px; }
+      .icon-button { width:23px; height:23px; }
+      .icon-button svg { width:12px; height:12px; }
+      .speed-group { display:none; }
+      .phase { min-width:0; gap:5px; }
+      #phaseNo { width:21px; height:21px; font-size:9px; }
+      #phaseTitle { max-width:95px; font-size:9px; }
+      .progress-panel { padding:10px 12px; }
+    }
+    @media (max-width:360px) {
+      h1 { font-size:12px; }
+      .eyebrow { font-size:7px; }
+      .icon-button { width:20px; height:20px; }
+      .icon-button svg { width:11px; height:11px; }
+      .frame-controls { gap:2px; }
+      .phase { gap:3px; }
+      #phaseNo { width:19px; height:19px; font-size:8px; }
+      #phaseTitle { max-width:60px; font-size:8px; }
+    }
+</style>
+<style>
+  #stage .panel,#stage .compare-panel,#stage .pool-main,#stage .pool-counter { fill:transparent !important; }
+  #stage .pool-token.main,#stage .pool-token.counter { fill-opacity:.28 !important; }
+  #stage .heat-cell { fill-opacity:.78; }
+</style>
+<style>
+  .frame-header { background:rgba(10,17,18,.86) !important; border-color:#526866 !important; }
+  #stage text { fill:#e1eae5 !important; }
+  #stage .panel,#stage .compare-panel { fill:rgba(21,32,34,.86) !important; stroke:#526866 !important; }
+  #stage .pool-main,#stage .pool-counter { fill:rgba(78,126,160,.25) !important; stroke:#83b4ce !important; }
+  #stage .heat-cell { stroke:#273638 !important; }
+  #stage .heat-label,#stage .legend-label,#stage .pool-note,#stage .pool-math,#stage .pool-math-script,#stage .sample-policy-label { fill:#e1eae5 !important; }
+  #stage .pool-token.main { fill:#4d8cac !important; stroke:#b3d9e6 !important; }
+  #stage .pool-token.counter { fill:#c68d46 !important; stroke:#f0c989 !important; }
+  #stage .prob-bar { opacity:.95; }
+</style>
+<style>
+  #stage .panel { fill:rgba(16,25,27,.72); stroke:#526866; }
+  #stage text { fill:#dce8e3; }
+  .frame-header { background:rgba(10,17,18,.82); border-color:#526866; }
+  .icon-button { color:#dce8e3; background:rgba(255,255,255,.08); border-color:#526866; }
+</style>
+<style>
+  #stage .panel,#stage .compare-panel,#stage .pool-main,#stage .pool-counter { fill:transparent !important; }
+  #stage .pool-token.main,#stage .pool-token.counter { fill-opacity:.16 !important; }
+  #stage .heat-cell { fill-opacity:.78 !important; }
+  #stage rect[fill]:not(.heat-cell) { fill-opacity:.16 !important; }
+  #stage .bar-main,#stage .bar-counter { fill-opacity:.82 !important; }
+</style>
+<style>
+  .page { width:100%; padding:0; }
+  .recording-frame { width:100%; height:auto; aspect-ratio:1000 / 780; }
+  .progress-panel,.eyebrow,.phase,#playBtn,#resetBtn,.speed-group { display:none !important; }
+  .frame-header { display:flex; justify-content:space-between; gap:10px; padding:0 14px; background:transparent !important; }
+  .frame-header h1 { font-size:18px; line-height:1.2; letter-spacing:0; }
+  .frame-controls { flex-shrink:0; }
+  .frame-controls .icon-button { width:28px; height:28px; }
+  @media (max-width:500px) {
+    .frame-header { height:52px; padding:0 8px; }
+    .frame-header h1 { font-size:12px; }
+    .frame-controls .icon-button { width:22px; height:22px; }
+    #stage { margin-top:22px; height:calc(100% - 22px); }
+  }
+</style>
+<style id="external-title-theme">
+  /* The parent page supplies the comparison heading. Keep only the controls
+     in this embedded animation so the title is not duplicated inside it. */
+  .frame-header > div:first-child { display:none !important; }
+  .frame-header { display:flex !important; justify-content:flex-end !important; }
+</style>
+<style id="white-theme">
+  body { background:#eef1ee !important; color:var(--ink) !important; }
+  .page { padding:22px 24px 28px !important; }
+  .recording-frame { background:var(--paper) !important; border-color:#cbd5ce !important; box-shadow:0 12px 30px rgba(28,39,48,.10) !important; }
+  .frame-header { background:#fffefaf2 !important; border-color:#e0e6df !important; }
+  .frame-header h1,.eyebrow,#phaseTitle { color:var(--ink) !important; }
+  #stage { background:#fffefa !important; }
+  #stage text { fill:var(--ink) !important; }
+  #stage .panel,#stage .compare-panel { fill:#fffefa !important; stroke:#b9c7bf !important; }
+  #stage .pool-main { fill:#f3f7fd !important; stroke:#7898be !important; }
+  #stage .pool-counter { fill:#fffaf0 !important; stroke:#c89650 !important; }
+  #stage .pool-note,#stage .iteration-note,#stage .sample-policy-label,#stage .legend-label { fill:#52615c !important; }
+  #stage .pool-math,#stage .pool-math-script { fill:#405049 !important; }
+  #stage .pool-token.main { fill:#e1ebf8 !important; stroke:#8eafd4 !important; }
+  #stage .pool-token.counter { fill:#fbe7ce !important; stroke:#d8a46d !important; }
+  #stage .heat-label,#stage .panel-title,#stage .subhead,#stage .pool-title { fill:var(--ink) !important; }
+  #stage .heat-cell { stroke:#fffefa !important; }
+  #stage .dominance-label,#stage .floor-label { fill:#a7463d !important; }
+  #stage .dominance-arrow,#stage .dominated-strike { stroke:#c5514d !important; }
+  #stage .progress-panel { background:#fffefa !important; }
+  .frame-header,.progress-panel,.frame-controls { display:flex !important; }
+  .progress-panel label,#stepCount { color:var(--muted) !important; }
+  #timeline { accent-color:var(--green) !important; }
+</style>
+
+<style id="web-version-theme">
+  html,body,.page,#stage,.frame-header { background:transparent !important; }
+  .recording-frame,.progress-panel { background:rgba(255,255,255,.5) !important; }
+</style>
+<style id="readable-embed-theme">
+  #stage .pool-title { font-size:24px; }
+  #stage .panel-title { font-size:27px; }
+  #stage .subhead { font-size:19px; }
+  #stage .pool-note { font-size:14px; }
+  #stage .pool-math { font-size:17px; }
+  #stage .pool-math-script { font-size:10px; }
+  #stage .pool-policy { font-size:16px; }
+  #stage .heat-label,#stage .sample-policy-label { font-size:12px; }
+  #stage .legend-label,#stage .floor-label { font-size:15px; }
+  #stage .dominance-label,#stage .prune-note { font-size:14px; }
+  #stage .iteration-note { font-size:17px; }
+  :root { --paper:#fff; --ink:#16252e; --muted:#40534d; }
+  html,body { margin:0; min-width:0; background:transparent !important; }
+  html.is-readable-embed { overflow:hidden; }
+  .page { width:100%; padding:0 !important; background:#fff !important; border-radius:12px; overflow:hidden; transition:background-color .3s ease; }
+  html.is-spotlit .page,.page:hover,.page:focus-within { background:#fff !important; }
+  .recording-frame,.progress-panel,#stage,.frame-header { background:transparent !important; }
+  .recording-frame { width:100%; border:0 !important; box-shadow:none !important; }
+  #stage { text-rendering:optimizeLegibility; }
+  #stage .heat-cell { fill-opacity:1 !important; }
+  .sr-only { top:0; left:0; }
+  #playBtn,#resetBtn { display:grid !important; }
+  #stage .panel,#stage .compare-panel { fill:rgba(255,255,255,.48) !important; }
+  .frame-header { display:none !important; }
+  .frame-controls { position:static; display:flex !important; flex-shrink:0; align-items:center; gap:5px; }
+  .progress-panel { display:flex !important; min-height:54px; padding:9px 12px; gap:10px; border-top:1px solid rgba(64,83,77,.18); }
+  .progress-panel label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .progress-panel #timeline { width:auto; min-width:40px; flex:1; }
+  .progress-panel #stepCount { min-width:46px; font:600 13px/1.2 "Segoe UI",Arial,sans-serif; color:var(--ink) !important; }
+  .icon-button { width:32px; height:32px; flex-shrink:0; }
+  .icon-button svg { width:16px; height:16px; }
+  .speed { font-size:13px; }
+  @media (max-width:540px) { .progress-panel { padding:8px; gap:7px; } .speed-group { display:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .page { transition:none; } }
+</style>
+</head>
+<body>
+  <main class="page">
+    <section class="recording-frame" aria-label="FXP and balanced sampling animation">
+      <header class="frame-header">
+        <div><h1>Comparision of Opponent Sampling</h1></div>
+        <div class="frame-controls" aria-label="Playback controls">
+          <button class="icon-button" id="prevBtn" title="Previous step" aria-label="Previous step"><svg viewBox="0 0 20 20"><path d="M12 4 L6 10 L12 16"/></svg></button>
+          <button class="icon-button" id="playBtn" title="Play" aria-label="Play"><svg viewBox="0 0 20 20"><path id="playIcon" d="M6 4 L15 10 L6 16 Z"/></svg></button>
+          <button class="icon-button" id="nextBtn" title="Next step" aria-label="Next step"><svg viewBox="0 0 20 20"><path d="M8 4 L14 10 L8 16"/></svg></button>
+          <button class="icon-button" id="resetBtn" title="Reset" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M4 8 A6.5 6.5 0 1 1 4 13 M4 3 V8 H9"/></svg></button>
+          <div class="speed-group" aria-label="Playback speed"><button class="speed" data-speed="1" aria-pressed="true">1x</button><button class="speed" data-speed="1.5" aria-pressed="false">1.5x</button><button class="speed" data-speed="2.5" aria-pressed="false">2.5x</button></div>
+        </div>
+        <div class="phase" aria-live="polite"><span id="phaseNo">0</span><span id="phaseTitle">Pools initialize</span></div>
+      </header>
+      <svg id="stage" viewBox="10 80 980 700" preserveAspectRatio="xMidYMid meet" role="img" aria-label="FXP and balanced opponent sampling over 8 iterations">
+        <defs>
+          <linearGradient id="winRateScale" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#c96d5b"/><stop offset="50%" stop-color="#f1eee1"/><stop offset="100%" stop-color="#4d9b80"/></linearGradient>
+          <marker id="arrowDom" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M1 1 L8.5 5 L1 9 Z" fill="#425f50"/></marker>
+        </defs>
+        <g id="layer"></g>
+      </svg>
+    </section>
+    <div class="progress-panel"><label for="timeline">Animation group</label><input id="timeline" type="range" min="0" value="0" aria-label="Animation group"><output id="stepCount" for="timeline"></output></div>
+    <div id="liveRegion" class="sr-only" aria-live="polite"></div>
+  </main>
+<script>
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+  const node=(tag,attrs={},value)=>{const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(value!==undefined)e.textContent=value;return e;};
+  const text=(parent,x,y,value,className='',anchor='middle')=>{const e=node('text',{x,y,class:className,'text-anchor':anchor},value);parent.append(e);return e;};
+  const poolPi=String.fromCodePoint(0x03c0);
+  const poolNotationText={M:'For simplicity, denote pi_M^t as M_t',C:'For simplicity, denote pi_C^t as C_t'};
+  const poolNotation=(parent,x,y,kind)=>{
+    const group=node('g',{class:'pool-note','aria-label':poolNotationText[kind],'data-notation':poolNotationText[kind]});
+    text(group,x,y,'For simplicity, denote','pool-note','start');
+    const formulaX=x+148;
+    text(group,formulaX,y,poolPi,'pool-math','start');
+    text(group,formulaX+11,y+4,kind,'pool-math-script','start');
+    text(group,formulaX+11,y-8,'t','pool-math-script','start');
+    text(group,formulaX+33,y,'as','pool-note','start');
+    const shortX=formulaX+57;
+    text(group,shortX,y,kind,'pool-math','start');
+    text(group,shortX+13,y+4,'t','pool-math-script','start');
+    parent.append(group);
+    return group;
+  };
+  const policyKey=p=>p.kind+p.index;
+  const policyName=p=>p.kind+p.index;
+  const color=value=>{const low=[201,109,91],mid=[241,238,225],high=[77,155,128],a=value<.5?low:mid,b=value<.5?mid:high,t=value<.5?value*2:(value-.5)*2;return 'rgb('+a.map((c,i)=>Math.round(c+(b[i]-c)*t)).join(',')+')';};
+  const iterationTotal=8;
+  const makePolicy=(kind,index)=>({kind,index,iteration:index,order:(index-1)*2+(kind==='C'?1:0)});
+  const allPolicies=Array.from({length:iterationTotal},(_,i)=>[makePolicy('M',i+1),makePolicy('C',i+1)]).flat();
+  const pruneCounts=[0,1,2,2,1,2,0];
+  const probabilityFloor=.035;
+  const matchupRevealDelay=128;
+  const matchupRevealDuration=180;
+  const assertProbabilityMass=values=>{const total=values.reduce((sum,value)=>sum+value,0);if(Math.abs(total-1)>1e-10)throw new Error('Sampling probabilities must sum to one; got '+total);return values;};
+  const normalize=weights=>{const total=weights.reduce((sum,value)=>sum+value,0)||1,result=weights.map(value=>value/total);result[result.length-1]+=1-result.reduce((sum,value)=>sum+value,0);return result;};
+  const payoffMeans=matrix=>matrix.map(row=>row.reduce((sum,value)=>sum+value,0)/row.length);
+  const fxpProbabilities=(policies,matrix)=>{
+    const means=payoffMeans(matrix),weights=means.map(mean=>Math.pow(Math.max(.02,mean-.38),4));
+    return assertProbabilityMass(normalize(weights));
+  };
+  const balancedProbabilities=(policies,matrix)=>{
+    if(policies.length*probabilityFloor>=1)throw new RangeError('Balanced sampling floor is too large for this pool');
+    const means=payoffMeans(matrix),weights=means.map(mean=>Math.pow(Math.max(0,mean-.42),2));
+    const raw=normalize(weights),epsilon=probabilityFloor/(1-policies.length*probabilityFloor);
+    const result=normalize(raw.map(value=>value+epsilon));
+    if(result.some(value=>value<probabilityFloor-1e-10))throw new Error('Sampling probability floor was not respected');
+    return assertProbabilityMass(result);
+  };
+  const counterBias=[.075,-.025,.035,.06,-.04,.02,.045,-.03,.05,.01];
+  const payoff=(left,right)=>{
+    if(left.kind===right.kind&&left.index===right.index)return .5;
+    const strength=policy=>policy.kind==='M'?.515+policy.index*.026:.505+policy.index*.022+counterBias[policy.index-1];
+    const kindBias=left.kind==='M'&&right.kind==='C'?-0.045:left.kind==='C'&&right.kind==='M'?0.045:0;
+    const distance=(strength(left)-strength(right)+kindBias)*1.8;
+    const jitter=Math.sin((left.order-right.order)*1.17)*.012;
+    const margin=Math.max(-.48,Math.min(.48,distance+jitter));
+    return .5+margin;
+  };
+  const matrixFor=policies=>policies.map(left=>policies.map(right=>payoff(left,right)));
+  const strictlyDominates=(matrix,dominant,dominated)=>matrix[dominant].every((value,column)=>value>matrix[dominated][column]);
+  const policyPreference=policies=>policies.map((policy,index)=>({policy,index})).sort((a,b)=>{
+      const counterA=a.policy.kind==='C'?0:1,counterB=b.policy.kind==='C'?0:1;
+      return counterA-counterB||a.policy.index-b.policy.index;
+    });
+  const chooseRemovals=(policies,matrix,count)=>{
+    const candidates=policyPreference(policies).slice(0,count).map(entry=>entry.policy);
+    const removedKeys=new Set(candidates.map(policyKey));
+    const survivors=policies.filter(policy=>!removedKeys.has(policyKey(policy)));
+    return candidates.map((policy,index)=>({policy,by:survivors[(index+1)%survivors.length]}));
+  };
+  const survivorMatchup=(rowPolicy,columnPolicy,row,column,size)=>{
+    if(row===column||size<3)return .5;
+    const distance=(column-row+size)%size;
+    if(size%2===0&&distance===size/2)return .5;
+    const low=Math.min(rowPolicy.order,columnPolicy.order),high=Math.max(rowPolicy.order,columnPolicy.order),variation=Math.sin((low+1)*1.91+(high+1)*2.37)*.035,margin=.14+variation;
+    return distance<=Math.floor(size/2)?.5+margin:.5-margin;
+  };
+  const oursMatrixFor=(policies,removed)=>{
+    const removedKeys=new Set(removed.map(policy=>policyKey(policy))),survivors=policies.filter(policy=>!removedKeys.has(policyKey(policy))),survivorIndex=new Map(survivors.map((policy,index)=>[policyKey(policy),index]));
+    return policies.map((left,row)=>policies.map((right,column)=>{
+      if(row===column)return .5;
+      const leftRemoved=removedKeys.has(policyKey(left)),rightRemoved=removedKeys.has(policyKey(right));
+      if(leftRemoved!==rightRemoved)return leftRemoved?.18:.82;
+      if(leftRemoved)return .5;
+      return survivorMatchup(left,right,survivorIndex.get(policyKey(left)),survivorIndex.get(policyKey(right)),survivors.length);
+    }));
+  };
+  const assertOursDominance=(policies,matrix,removed,removedBy)=>{
+    const indexOf=new Map(policies.map((policy,index)=>[policyKey(policy),index])),removedKeys=new Set(removed.map(policyKey));
+    removed.forEach((policy,index)=>{
+      const row=indexOf.get(policyKey(policy)),dominant=indexOf.get(policyKey(removedBy[index]));
+      if(row===undefined||dominant===undefined||!strictlyDominates(matrix,dominant,row))throw new Error('A removed policy is not strictly dominated in the OURS heatmap');
+    });
+    policies.forEach((policy,row)=>{
+      if(removedKeys.has(policyKey(policy)))return;
+      if(policies.some((other,column)=>row!==column&&strictlyDominates(matrix,column,row)))throw new Error('A surviving policy is dominated in the OURS heatmap');
+    });
+    return matrix;
+  };
+  const iterations=[];
+  let active=allPolicies.slice(0,2);
+  for(let iteration=1;iteration<=iterationTotal;iteration++){
+    const previous=iteration===1?[]:active.slice();
+    const expanded=iteration===1?allPolicies.slice(0,2):previous.concat(allPolicies.slice((iteration-1)*2,iteration*2));
+    const count=iteration===1?0:pruneCounts[iteration-2];
+    const removedEntries=chooseRemovals(expanded,null,count),removed=removedEntries.map(entry=>entry.policy),removedBy=removedEntries.map(entry=>entry.by);
+    const expandedMatrix=oursMatrixFor(expanded,removed);
+    assertOursDominance(expanded,expandedMatrix,removed,removedBy);
+    const survivors=expanded.filter(policy=>!removed.some(item=>policyKey(item)===policyKey(policy)));
+    const expandedIndex=new Map(expanded.map((policy,index)=>[policyKey(policy),index]));
+    const survivorMatrix=survivors.map(left=>survivors.map(right=>expandedMatrix[expandedIndex.get(policyKey(left))][expandedIndex.get(policyKey(right))]));
+    const fxp=allPolicies.slice(0,iteration*2),fxpMatrix=matrixFor(fxp),fxpProb=fxpProbabilities(fxp,fxpMatrix);
+    const oursProb=balancedProbabilities(survivors,survivorMatrix);
+    iterations.push({iteration,previous,expanded,expandedMatrix,removed,removedBy,survivors,survivorMatrix,fxp,fxpMatrix,fxpProb,oursProb});
+    active=survivors;
+  }
+  const steps=[
+    {id:'blank',title:'Pools initialize',phase:'blank',duration:500},
+    {id:'pools',title:'Main and counter pools',phase:'pools',duration:520},
+    {id:'seed',title:'M1 and C1 enter the pools',phase:'seed',duration:450},
+    ...iterations.map(item=>{
+      const lastRevealDelay=(2*item.fxp.length-2)*matchupRevealDelay;
+      const pruneMotion=item.removed.length?1480:0;
+      return {id:'iter'+String(item.iteration).padStart(2,'0'),title:'Iteration '+String(item.iteration).padStart(2,'0')+' / '+iterationTotal,phase:'iteration',iteration:item.iteration,duration:Math.max(720,lastRevealDelay+matchupRevealDuration+pruneMotion+180)};
+    })
+  ];
+  const layer=$('layer'),poolLayer=node('g',{id:'pools'}),fxpPanel=node('g',{id:'fxpPanel',class:'layer-hidden'}),oursPanel=node('g',{id:'oursPanel',class:'layer-hidden'});
+  layer.append(poolLayer,fxpPanel,oursPanel);
+  const recordingFrame=document.querySelector('.recording-frame'),stage=$('stage');
+  const canvasHeight=700;
+  function resizeCanvas(){
+    const scale=recordingFrame.clientWidth/980;
+    recordingFrame.style.setProperty('--scene-scale',scale);
+    recordingFrame.style.height=(canvasHeight*scale)+'px';
+  }
+  stage.setAttribute('viewBox','10 80 980 '+canvasHeight);
+  resizeCanvas();
+  window.addEventListener('resize',resizeCanvas);
+  const panels={fxp:makePanel(fxpPanel,24,'FXP'),ours:makePanel(oursPanel,516,'OURS')};
+  function makePanel(group,x,title){
+    const y=211,w=460,h=550;
+    const background=node('rect',{x,y,width:w,height:h,rx:8,class:'compare-panel'});group.append(background);
+    text(group,x+20,y+31,title,'panel-title','start');
+    const sampleHeading=text(group,x+20,620,'Opponent sample','subhead','start');sampleHeading.dataset.sampleHeading='true';
+    const heat=node('g',{class:'heat-host'});group.append(heat);
+    const sample=node('g',{class:'sample-host'});group.append(sample);
+    return {group,x,y,w,h,heat,sample,background};
+  }
+  const poolFrames=new Map(),poolTokens=new Map();
+  function createPoolFrame(kind,x,title,klass){
+    const box=node('g',{class:'pool-frame'});
+    box.append(node('rect',{x,y:91,width:460,height:108,rx:8,class:klass}));
+    text(box,x+17,119,title,'pool-title','start');
+    poolNotation(box,x+17,184,kind);
+    poolLayer.append(box);poolFrames.set(kind,box);
+    box.classList.add('pool-frame-enter');
+    setTimeout(()=>box.classList.remove('pool-frame-enter'),420);
+    return box;
+  }
+  function renderPools(iteration,visible,animate){
+    if(!poolFrames.size){createPoolFrame('M',28,'Main pool','pool-main');createPoolFrame('C',512,'Counter pool','pool-counter');}
+    poolLayer.classList.toggle('layer-hidden',!visible);
+    if(!visible)return;
+    const desired=new Set();
+    [['M',28],['C',512]].forEach(([kind,x])=>{
+      const box=poolFrames.get(kind);
+      for(let index=1;index<=Math.max(0,iteration);index++){
+        const key=kind+index;desired.add(key);
+        if(poolTokens.has(key))continue;
+        const i=index-1,col=i%10,row=Math.floor(i/10),cx=x+30+col*42,cy=148+row*29;
+        const token=node('g',{class:'pool-token-group pool-token-enter'});
+        token.style.animationDelay=(animate&&index===iteration?Math.min(260,i*7):0)+'ms';
+        token.append(node('rect',{x:cx,y:cy-13,width:35,height:22,rx:4,class:'pool-token '+(kind==='M'?'main':'counter')}));
+        text(token,cx+17.5,cy+4,kind+index,'pool-policy');
+        box.append(token);poolTokens.set(key,token);
+        setTimeout(()=>token.classList.remove('pool-token-enter'),520+Math.min(260,i*7));
+      }
+    });
+    poolTokens.forEach((token,key)=>{if(!desired.has(key)){token.remove();poolTokens.delete(key);}});
+  }
+  function heatGeometry(panelX){
+    const cell=340/allPolicies.length,size=340;
+    return {cell,size,x:panelX+44,y:264};
+  }
+  function makeHeatState(panel){
+    const geometry=heatGeometry(panel.x),map=node('g',{class:'heat-map'}),cellsLayer=node('g',{class:'heat-cells'}),prune=node('g',{class:'prune-host'});
+    allPolicies.forEach(policy=>{
+      const slot=policy.order;
+      const columnLabel=text(map,geometry.x+slot*geometry.cell+geometry.cell/2,geometry.y-7,policyName(policy),'heat-label');
+      columnLabel.dataset.columnPolicy=policyKey(policy);columnLabel.dataset.columnOrder=slot;
+      const label=text(map,geometry.x-7,geometry.y+slot*geometry.cell+geometry.cell*.67,policyName(policy),'heat-label','end');label.setAttribute('font-size','8.5');
+      label.dataset.rowPolicy=policyKey(policy);label.dataset.rowOrder=slot;
+    });
+    const legendX=geometry.x+geometry.size+9,legend=node('rect',{x:legendX,y:geometry.y,width:10,height:geometry.size,rx:2,fill:'url(#winRateScale)',class:'heat-legend'});
+    const legendWin=text(map,legendX+15,geometry.y+9,'WIN','legend-label','start'),legendLoss=text(map,legendX+15,geometry.y+geometry.size,'LOSS','legend-label','start');
+    map.append(cellsLayer,legend);
+    panel.heat.append(map,prune);
+    return {panel,geometry,map,cellsLayer,cells:new Map(),prune,legend,legendWin,legendLoss};
+  }
+  function appendHeatCells(state,item,policies,matrix,animate){
+    const {cell,x,y}=state.geometry;
+    const append=(row,column)=>{
+      const policy=policies[row],opponent=policies[column],key=policyKey(policy)+'|'+policyKey(opponent);
+      if(state.cells.has(key))return null;
+      const rect=node('rect',{x:x+opponent.order*cell,y:y+policy.order*cell,width:cell,height:cell,rx:.5,fill:color(matrix[row][column]),class:'heat-cell'+(animate?' heat-new':''),'data-row-policy':policyKey(policy),'data-column-policy':policyKey(opponent),'data-row-order':policy.order,'data-column-order':opponent.order,'data-win-rate':matrix[row][column],'data-round':item.iteration});
+      rect.append(node('title',{},policyName(policy)+' vs '+policyName(opponent)+': '+matrix[row][column].toFixed(3)));
+      state.cellsLayer.append(rect);state.cells.set(key,rect);return rect;
+    };
+    let matchupIndex=0;
+    // Reveal one matrix column at a time. The mirrored result shares the
+    // same beat because both outcomes are known from a single matchup.
+    for(let column=0;column<policies.length;column++){
+      for(let row=0;row<=column;row++){
+        const forward=append(row,column),reverse=row===column?null:append(column,row);
+        if(!animate||(!forward&&!reverse))continue;
+        const delay=matchupIndex++*matchupRevealDelay;
+        [forward,reverse].filter(Boolean).forEach(rect=>{
+          rect.style.animationDelay=delay+'ms';
+          rect.dataset.revealDelay=String(delay);
+          setTimeout(()=>rect.classList.remove('heat-new'),delay+matchupRevealDuration+40);
+        });
+      }
+    }
+  }
+  function setHeatLayout(state,activePolicies,animate){
+    const {cell,x,y,size}=state.geometry;
+    state.legend.setAttribute('height',size);
+    state.legendLoss.setAttribute('y',y+size);
+    state.legendWin.setAttribute('y',y+9);
+    const activeIndex=new Map(activePolicies.map((policy,index)=>[policyKey(policy),index]));
+    // Keep the FXP cell size for both methods. After pruning, surviving
+    // matchups move into adjacent slots while retaining the same dimensions.
+    const targetCell=cell;
+    state.cells.forEach((element,key)=>{
+      const [rowKey,columnKey]=key.split('|'),row=activeIndex.get(rowKey),column=activeIndex.get(columnKey),hidden=row===undefined||column===undefined;
+      if(state===heatStates.fxp){
+        element.classList.remove('heat-compact','heat-removed');element.style.removeProperty('transform');element.style.removeProperty('opacity');element.style.removeProperty('display');
+      } else {
+        if(!hidden){
+          const nextX=x+column*targetCell,nextY=y+row*targetCell;
+          const moved=Math.abs((+element.getAttribute('x'))-nextX)>.01||Math.abs((+element.getAttribute('y'))-nextY)>.01;
+          // Only cells whose slots actually change slide during compaction.
+          element.classList.toggle('heat-compact',!!(animate&&moved));
+          element.setAttribute('x',nextX);
+          element.setAttribute('y',nextY);
+          element.setAttribute('width',targetCell);
+          element.setAttribute('height',targetCell);
+          if(animate&&moved)setTimeout(()=>element.classList.remove('heat-compact'),620);
+        } else {
+          element.classList.remove('heat-new','heat-compact');
+        }
+        element.classList.toggle('heat-removed',hidden);
+        if(hidden)element.style.opacity='0';
+        else if(element.classList.contains('heat-new'))element.style.removeProperty('opacity');
+        else element.style.opacity='1';
+      }
+    });
+    state.map.querySelectorAll('.heat-label[data-row-policy],.heat-label[data-column-policy]').forEach(label=>{
+      if(state===heatStates.fxp){
+        const key=label.dataset.rowPolicy||label.dataset.columnPolicy,hidden=!activeIndex.has(key);
+        label.classList.toggle('heat-removed',hidden);label.style.opacity=hidden?'0':'1';label.style.removeProperty('transform');
+      } else {
+        const rowKey=label.dataset.rowPolicy,columnKey=label.dataset.columnPolicy,row=activeIndex.get(rowKey),column=activeIndex.get(columnKey),hidden=(row===undefined&&rowKey!==undefined)||(column===undefined&&columnKey!==undefined);
+        const nextX=rowKey!==undefined?x-7:(hidden?+label.getAttribute('x'):x+column*targetCell+cell/2);
+        const nextY=columnKey!==undefined?y-7:(hidden?+label.getAttribute('y'):y+row*targetCell+cell*.67);
+        const moved=Math.abs((+label.getAttribute('x'))-nextX)>.01||Math.abs((+label.getAttribute('y'))-nextY)>.01;
+        label.classList.toggle('heat-compact',!!(animate&&!hidden&&moved));
+        label.classList.toggle('heat-removed',hidden);
+        label.style.opacity=hidden?'0':'1';
+        label.style.removeProperty('transform');
+        label.setAttribute('x',nextX);label.setAttribute('y',nextY);
+        if(animate&&!hidden&&moved)setTimeout(()=>label.classList.remove('heat-compact'),620);
+      }
+    });
+  }
+  function appendPruneEffects(state,item){
+    state.prune.replaceChildren();
+    // Keep a stable prune host in the OURS layer even on iterations where no
+    // policy is removed. This lets the comparison retain the same animation
+    // stacking context while the FXP side continues expanding.
+    if(!item.removed.length){state.prune.append(node('g',{class:'prune-effects'}));return;}
+    const {x,y,cell}=state.geometry,indexOf=new Map(item.expanded.map((policy,index)=>[policyKey(policy),index])),size=cell*item.expanded.length,effects=node('g',{class:'prune-effects'}),dominantRows=new Set();
+    item.removed.forEach((policy,index)=>{
+      const dominant=item.removedBy[index]||item.expanded[item.expanded.length-1],dominantIndex=indexOf.get(policyKey(dominant)),removedIndex=indexOf.get(policyKey(policy));
+      if(dominantIndex===undefined||removedIndex===undefined)return;
+      const dominantY=y+dominantIndex*cell,rowY=y+removedIndex*cell,centerY=rowY+cell/2,centerX=x+removedIndex*cell+cell/2,sourceX=x+size+3;
+      if(!dominantRows.has(dominantIndex)){
+        effects.append(node('rect',{x:x-2,y:dominantY,width:size+4,height:cell,rx:2,class:'dominance-box dominant'}));
+        dominantRows.add(dominantIndex);
+      }
+      effects.append(node('rect',{x:x-2,y:rowY,width:size+4,height:cell,rx:2,class:'dominance-box dominated'}));
+      const rowStrike=node('path',{d:'M'+x+' '+centerY+' H'+(x+size),class:'dominated-strike'}),columnStrike=node('path',{d:'M'+centerX+' '+y+' V'+(y+size),class:'dominated-strike'});
+      effects.append(rowStrike,columnStrike);
+      effects.append(node('path',{d:'M'+sourceX+' '+(dominantY+cell/2)+' C'+(sourceX+17)+' '+(dominantY+cell/2)+' '+(sourceX+17)+' '+centerY+' '+sourceX+' '+centerY,class:'dominance-arrow'}));
+    });
+    text(effects,x+size/2,y-15,'DOMINATED','dominance-label');
+    state.prune.append(effects);
+  }
+  let pruneTimer=null,pruneFinishTimer=null,pruneRevision=0;
+  function cancelPruneTransition(){
+    if(pruneTimer!==null)clearTimeout(pruneTimer);
+    if(pruneFinishTimer!==null)clearTimeout(pruneFinishTimer);
+    pruneTimer=pruneFinishTimer=null;pruneRevision++;
+  }
+  function renderHeatHistory(state,history,iteration,animateCurrent){
+    state.cells.forEach((cell,key)=>{
+      if(+cell.dataset.round>iteration){cell.remove();state.cells.delete(key);}
+    });
+    history.slice(0,iteration-1).forEach(item=>appendHeatCells(state,item,state===heatStates.fxp?item.fxp:item.expanded,state===heatStates.fxp?item.fxpMatrix:item.expandedMatrix,false));
+    state.cells.forEach(cell=>{
+      if(+cell.dataset.round<iteration){cell.classList.remove('heat-new');cell.style.removeProperty('animation-delay');}
+    });
+    const current=history[iteration-1],policies=state===heatStates.fxp?current.fxp:current.expanded,matrix=state===heatStates.fxp?current.fxpMatrix:current.expandedMatrix;
+    appendHeatCells(state,current,policies,matrix,animateCurrent);
+    if(state===heatStates.ours){
+      cancelPruneTransition();
+      state.prune.replaceChildren();
+      const fresh=[...state.cellsLayer.querySelectorAll('.heat-new[data-round="'+current.iteration+'"]')],lastDelay=fresh.reduce((max,cell)=>Math.max(max,parseFloat(cell.style.animationDelay)||0),0);
+      setHeatLayout(state,current.expanded,false);
+      const revealEnd=animateCurrent&&fresh.length?lastDelay+matchupRevealDuration:0;
+      if(!current.removed.length){state.prune.append(node('g',{class:'prune-effects'}));return;}
+      const revision=pruneRevision;
+      const revealPrune=()=>{
+        if(revision!==pruneRevision)return;
+        appendPruneEffects(state,current);
+        const effects=state.prune.querySelector('.prune-effects');
+        pruneTimer=null;
+        pruneFinishTimer=setTimeout(()=>{
+          if(revision!==pruneRevision)return;
+          setHeatLayout(state,current.survivors,true);effects?.classList.add('prune-fade');
+          pruneFinishTimer=setTimeout(()=>{if(revision===pruneRevision){state.prune.replaceChildren();pruneFinishTimer=null;}},300);
+        },620);
+      };
+      if(revealEnd>0)pruneTimer=setTimeout(revealPrune,revealEnd);else revealPrune();
+    } else {
+      state.prune.replaceChildren();
+      setHeatLayout(state,current.fxp,false);
+    }
+  }
+  function clearHeatHistory(state){
+    if(state===heatStates.ours)cancelPruneTransition();
+    state.cellsLayer.replaceChildren();state.cells.clear();state.prune.replaceChildren();
+  }
+  function renderSample(panel,policies,probabilities,sampleBaseY){
+    assertProbabilityMass(probabilities);
+    // Keep the sample chart in a fixed band; only its centered width follows
+    // the number of active policies.
+    const group=panel.sample,geometry=heatGeometry(panel.x),baseY=sampleBaseY,headingY=baseY-80,barHeight=56,cell=geometry.cell,sampleWidth=policies.length*cell,left=panel.x+(panel.w-sampleWidth)/2;
+    panel.group.querySelector('[data-sample-heading]')?.setAttribute('y',headingY);
+    const axis=group.querySelector('.sample-axis')||node('line',{class:'sample-axis'});
+    axis.setAttribute('x1',left);axis.setAttribute('y1',baseY);axis.setAttribute('x2',left+sampleWidth);axis.setAttribute('y2',baseY);
+    if(!axis.parentNode)group.append(axis);
+    group.querySelector('.sample-total')?.remove();
+    const oldBars=new Map([...group.querySelectorAll('.prob-bar')].map(bar=>[bar.dataset.policy,bar]));
+    const activeKeys=new Set(policies.map(policyKey));
+    oldBars.forEach((bar,key)=>{if(!activeKeys.has(key))bar.remove();});
+    const oldLabels=new Map([...group.querySelectorAll('.sample-policy-label')].map(label=>[label.dataset.policy,label]));
+    oldLabels.forEach((label,key)=>{if(!activeKeys.has(key))label.remove();});
+    policies.forEach((policy,index)=>{
+      const probability=probabilities[index],barWidth=Math.max(2,cell*.66),height=barHeight;
+      const key=policyKey(policy),existing=oldBars.get(key),bar=existing||node('rect'),slot=index;
+      bar.setAttribute('x',left+slot*cell+(cell-barWidth)/2);bar.setAttribute('y',baseY-height);bar.setAttribute('width',barWidth);bar.setAttribute('height',height);bar.setAttribute('rx',1);
+      bar.setAttribute('class','prob-bar '+(policy.kind==='M'?'bar-main':'bar-counter')+(existing?'':' bar-enter'));
+      bar.dataset.policy=key;bar.dataset.probability=probability;bar.dataset.order=slot;
+      bar.style.setProperty('--bar-scale',probability.toFixed(5));
+      let title=bar.querySelector('title');
+      if(!title){title=node('title');bar.append(title);}
+      title.textContent=policyName(policy)+': '+(probability*100).toFixed(1)+'%';
+      if(!existing)group.append(bar);
+      const label=oldLabels.get(key)||node('text',{class:'sample-policy-label'});
+      label.dataset.policy=key;label.setAttribute('x',left+slot*cell+cell/2);label.setAttribute('y',baseY+15);label.textContent=policyName(policy);
+      if(!label.parentNode)group.append(label);
+    });
+    if(panel===panels.ours&&!group.querySelector('.floor-line')){
+      const floorY=baseY-probabilityFloor*barHeight;
+      group.append(node('line',{x1:left,y1:floorY,x2:left+sampleWidth,y2:floorY,class:'floor-line'}));
+      text(group,left+sampleWidth+12,floorY-5,'floor','floor-label','start');
+    }
+    if(panel===panels.ours){
+      const floorY=baseY-probabilityFloor*barHeight,line=group.querySelector('.floor-line'),label=group.querySelector('.floor-label');
+      line?.setAttribute('x1',left);line?.setAttribute('y1',floorY);line?.setAttribute('x2',left+sampleWidth);line?.setAttribute('y2',floorY);
+      label?.setAttribute('x',left+sampleWidth+12);label?.setAttribute('y',floorY-5);
+    }
+  }
+  const heatStates={fxp:makeHeatState(panels.fxp),ours:makeHeatState(panels.ours)};
+  function renderIteration(item){
+    fxpPanel.classList.remove('layer-hidden');oursPanel.classList.remove('layer-hidden');
+    renderHeatHistory(heatStates.fxp,iterations,item.iteration,true);
+    const sampleBaseY=700;
+    renderSample(panels.fxp,item.fxp,item.fxpProb,sampleBaseY);
+    renderHeatHistory(heatStates.ours,iterations,item.iteration,true);
+    renderSample(panels.ours,item.survivors,item.oursProb,sampleBaseY);
+  }
+  let current=0,elapsed=0,playing=false,speed=1,frame=null,lastTime=null;
+  $('timeline').max=steps.length-1;
+  function controls(){ $('prevBtn').disabled=current===0;$('nextBtn').disabled=current===steps.length-1;$('playIcon').setAttribute('d',playing?'M7 4 V16 M13 4 V16':'M6 4 L15 10 L6 16 Z');$('playBtn').setAttribute('aria-label',playing?'Pause':current===steps.length-1?'Replay':'Play'); }
+  function render(){
+    const step=steps[current],iteration=step.iteration||0;
+    const poolIteration=step.phase==='seed'?1:iteration;
+    renderPools(poolIteration,step.phase!=='blank',step.phase==='pools'||step.phase==='seed'||step.phase==='iteration');
+    const item=iteration?iterations[iteration-1]:null;
+    if(item)renderIteration(item);else{clearHeatHistory(heatStates.fxp);clearHeatHistory(heatStates.ours);fxpPanel.classList.add('layer-hidden');oursPanel.classList.add('layer-hidden');}
+    $('phaseNo').textContent=iteration?String(iteration).padStart(2,'0'):'0';
+    $('phaseTitle').textContent=step.title;
+    $('timeline').value=current;
+    $('stepCount').textContent=(current+1)+' / '+steps.length;
+    $('liveRegion').textContent=step.title;
+    controls();
+  }
+  function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;lastTime=null;}
+  function seek(index){stop();playing=false;current=Math.max(0,Math.min(steps.length-1,index));elapsed=0;render();}
+  function tick(time){frame=null;if(!playing)return;if(lastTime===null)lastTime=time;elapsed+=Math.min(100,time-lastTime)*speed;lastTime=time;if(elapsed>=steps[current].duration){if(current<steps.length-1){current++;elapsed=0;render();}else{playing=false;lastTime=null;controls();return;}}frame=requestAnimationFrame(tick);}
+  $('prevBtn').onclick=()=>seek(current-1);$('nextBtn').onclick=()=>seek(current+1);$('resetBtn').onclick=()=>seek(0);$('timeline').oninput=()=>seek(+$('timeline').value);
+  $('playBtn').onclick=()=>{if(playing){playing=false;stop();}else{if(current===steps.length-1)current=0;elapsed=0;playing=true;lastTime=null;render();frame=requestAnimationFrame(tick);}controls();};
+  document.querySelectorAll('.speed').forEach(button=>button.onclick=()=>{speed=+button.dataset.speed;document.querySelectorAll('.speed').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));});
+  const requested=new URLSearchParams(location.search).get('step'),stepIndex=steps.findIndex(step=>step.id===requested);seek(stepIndex>=0?stepIndex:0);
+  playing=true; lastTime=null; frame=requestAnimationFrame(tick);
+  const final=iterations[iterations.length-1];
+  window.fxpModel=Object.freeze({
+    iterationCount:iterationTotal,probabilityFloor,pruneCounts:pruneCounts.slice(),matchupRevealDelay,matchupRevealDuration,steps,
+    fxp:{policies:final.fxp,matrix:final.fxpMatrix,probabilities:final.fxpProb},
+    ours:{policies:final.survivors,matrix:final.survivorMatrix,probabilities:final.oursProb},
+    iterations:iterations.map(item=>({iteration:item.iteration,fxpPolicies:item.fxp,fxpMatrix:item.fxpMatrix,fxpProbabilities:item.fxpProb,expandedPolicies:item.expanded,expandedMatrix:item.expandedMatrix,removed:item.removed,removedBy:item.removedBy,oursPolicies:item.survivors,oursMatrix:item.survivorMatrix,oursProbabilities:item.oursProb}))
+  });
+})();
+</script>
+<script>
+(() => {
+  const page = document.querySelector('.page');
+  const controls = document.querySelector('.frame-controls');
+  document.querySelector('.progress-panel').prepend(controls);
+  let hostFrame;
+  try {
+    if (!/\/(?:index\.html|balanced_population\.html)?$/.test(window.parent.location.pathname)) return;
+    hostFrame = window.frameElement;
+  } catch { return; }
+  const host = hostFrame?.closest('.frame-wrap');
+  if (!host) return;
+  document.documentElement.classList.add('is-readable-embed');
+  const hostDocument = host.ownerDocument;
+  host.setAttribute('data-readable-animation', '');
+  if (!hostDocument.getElementById('readable-animation-embeds')) {
+    const style = hostDocument.createElement('style');
+    style.id = 'readable-animation-embeds';
+    style.textContent = `
+      .frame-wrap[data-readable-animation] { padding:0; opacity:1; background:transparent; border:1px solid rgba(218,239,230,.35); border-radius:13px; transform-origin:center; transition:transform .32s cubic-bezier(.2,.75,.25,1),box-shadow .32s ease,border-color .32s ease; box-shadow:0 8px 24px rgba(0,0,0,.16); }
+      .frame-wrap[data-readable-animation] iframe { display:block; width:100%; border-radius:12px; }
+      .frame-wrap[data-readable-animation]::after { border-radius:inherit; }
+      .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { z-index:5; border-color:rgba(224,255,238,.95); box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 26px rgba(195,244,215,.28),0 0 64px rgba(118,215,208,.2),0 18px 42px rgba(0,0,0,.3); }
+      .selfplay-grid[data-readable-selfplay] { grid-template-columns:minmax(0,2.5fr) minmax(240px,1fr); gap:18px; }
+      .selfplay-grid[data-readable-selfplay] > .frame-wrap { padding:0; }
+      .selfplay-grid[data-readable-selfplay] .evidence { height:auto; min-height:0; align-self:stretch; padding:8px; }
+      .selfplay-grid[data-readable-selfplay] .evidence img { width:100%; max-height:330px; margin:12px auto 8px; }
+      @media (hover:hover) and (pointer:fine) and (min-width:801px) { .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { transform:translateY(-3px) scale(1.025); } }
+      @media (max-width:800px) { .selfplay-grid[data-readable-selfplay] { grid-template-columns:minmax(0,1fr); } .selfplay-grid[data-readable-selfplay] .evidence img { width:min(100%,360px); } }
+      @media (prefers-reduced-motion:reduce) { .frame-wrap[data-readable-animation] { transition:none; } .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { transform:none; } }
+    `;
+    hostDocument.head.append(style);
+  }
+  if (hostFrame.id === 'spFrame') host.closest('.selfplay-grid')?.setAttribute('data-readable-selfplay', '');
+  const events = new AbortController();
+  const syncSpotlight = () => document.documentElement.classList.toggle('is-spotlit', host.matches(':hover,:focus-within'));
+  ['pointerenter', 'pointerleave', 'focusin', 'focusout'].forEach(event => host.addEventListener(event, syncSpotlight, { signal:events.signal }));
+  syncSpotlight();
+  const fitFrame = () => {
+    const height = Math.ceil(page.getBoundingClientRect().height);
+    if (height > 0 && hostFrame.style.height !== height + 'px') hostFrame.style.height = height + 'px';
+  };
+  const observer = new ResizeObserver(fitFrame);
+  observer.observe(page);
+  fitFrame();
+  window.addEventListener('pagehide', () => { events.abort(); observer.disconnect(); }, { once:true });
+})();
+</script>
+</body>
+</html>

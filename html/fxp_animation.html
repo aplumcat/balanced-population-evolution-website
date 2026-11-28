@@ -1,0 +1,957 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FXP: Policy evolution</title>
+  <style>
+    :root { --ink:#1d2930; --muted:#66736d; --paper:#fffefa; --line:#d4ddd6; --blue:#719bca; --blue-pale:#e1ebf8; --orange:#dc9e58; --orange-pale:#fbe7ce; --green:#28816d; --green-pale:#e0f1e9; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:320px; color:#e7eee9; background:transparent; font-family:Inter,"Segoe UI",Arial,sans-serif; }
+    button { font:inherit; cursor:pointer; }
+    button:focus-visible, input:focus-visible { outline:3px solid #8bb8d3; outline-offset:2px; }
+    .page { width:min(1048px,100%); margin:0 auto; padding:22px 24px 28px; }
+    .recording-frame { position:relative; width:min(100%,1000px); margin:0 auto; aspect-ratio:1 / 1; overflow:hidden; background:transparent; border:1px solid #526866; box-shadow:none; }
+    .frame-header { position:absolute; z-index:3; top:0; left:0; right:0; height:72px; display:flex; align-items:center; justify-content:space-between; padding:0 30px; background:rgba(10,17,18,.86); border-bottom:1px solid #526866; }
+    h1 { margin:0; font-size:22px; line-height:1; font-weight:650; letter-spacing:0; }
+    .phase { display:flex; align-items:center; gap:10px; min-width:255px; justify-content:flex-end; }
+    #phaseNo { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; color:white; background:var(--ink); font-size:12px; font-weight:700; }
+    #phaseTitle { min-width:195px; color:#d6e2dc; font-size:13px; font-weight:650; }
+    #stage { display:block; width:100%; height:100%; }
+    #stage text { fill:#e1eae5; font-family:Inter,"Segoe UI",Arial,sans-serif; }
+    #stage .muted { fill:#b4c3bd; }
+    #stage .small { font-size:14px; }
+    #stage .tiny { font-size:13px; font-weight:600; }
+    #stage .label { font-size:15px; font-weight:700; }
+    #stage .math { font-family:"Cambria Math","Times New Roman",serif; font-style:italic; }
+    #stage .index { font-size:.58em; }
+    #stage .panel { fill:rgba(21,32,34,.86); stroke:#526866; stroke-width:1.25; }
+    #stage .token-main { fill:#4d8cac; stroke:#b3d9e6; }
+    #stage .token-counter { fill:#c68d46; stroke:#f0c989; }
+    #stage .token-new { fill:#489b7b; stroke:#a9e2bb; }
+    #stage .token-opponent { fill:#667d79; stroke:#b4c9c2; }
+    #stage .solver { fill:#826f36; stroke:#edcf65; stroke-width:1.3; }
+    #stage .dominance-box.dominant { stroke:#6dd2a5; }
+    #stage .dominance-box.dominated { stroke:#ff8d72; }
+    #stage .dominance-pair.dominant { fill:#45b98b; fill-opacity:.32; stroke:#69e0b0; }
+    #stage .dominance-pair.dominated { fill:#e16b58; fill-opacity:.3; stroke:#ff9c85; }
+    #stage .selection { stroke:#98cfd1; }
+    #stage .heat { stroke:#172729; }
+    #stage .dominated-strike { stroke:#ff9d86; }
+    #stage .floor-label,#stage .dominance-label { fill:#ffb49f; }
+    #stage .pool-main { fill:rgba(86,133,170,.23); stroke:#83b4ce; stroke-width:1.3; }
+    #stage .pool-counter { fill:rgba(205,151,87,.2); stroke:#d9ac76; stroke-width:1.3; }
+    #stage .pool-main text,#stage .pool-counter text { fill:#26353b; }
+    #stage .panel-title,#stage .subhead,#stage .pool-title,#stage .label,#stage .tiny,#stage .small { fill:#e5eeea; }
+    #stage .pool-main .pool-policy,#stage .pool-counter .pool-policy { fill:#26353b; }
+    #stage .token-main { fill:var(--blue-pale); stroke:#8eafd4; }
+    #stage .token-counter { fill:var(--orange-pale); stroke:#d8a46d; }
+    #stage .token-new { fill:var(--green-pale); stroke:#2f9079; }
+    #stage .token-opponent { fill:#eef2ef; stroke:#87958d; }
+    #stage .solver { fill:#fff3c9; stroke:#d3b44d; stroke-width:1.3; }
+    #stage .flow { fill:none; stroke:#82908a; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; marker-end:url(#arrow); }
+    #stage .return-flow { fill:none; stroke:var(--green); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; marker-end:url(#arrowGreen); }
+    #stage .matchup-flow { fill:none; stroke:#4f6d78; stroke-width:2; stroke-linecap:round; marker-start:url(#matchArrow); marker-end:url(#matchArrow); }
+    #stage .matchup-label { fill:#a9dce0; font-size:14px; font-weight:700; paint-order:stroke; stroke:#142022; stroke-width:4px; stroke-linejoin:round; }
+    #stage .selection { fill:none; stroke:#4f6d78; stroke-width:2; stroke-dasharray:8 6; }
+    #stage .selection-arrow { stroke:#9fcfd0; }
+    .frame-header,.progress-panel { display:none !important; }
+    .page { padding-top:0; }
+    #stage .selection-label { fill:#b9e2df; font-size:15px; font-weight:700; paint-order:stroke; stroke:#142022; stroke-width:5px; stroke-linejoin:round; }
+    #stage .selection-arrow { fill:none; stroke:#4f6d78; stroke-width:2.4; stroke-linecap:round; marker-end:url(#arrowSelection); }
+    #stage .train-track { fill:#e5ece8; stroke:#b7c6be; stroke-width:1; }
+    #stage .train-fill { fill:var(--green); width:0; transform-box:fill-box; transform-origin:0 50%; }
+    #stage .training-fill.active { animation:trainProgress 2.1s cubic-bezier(.2,.75,.25,1) forwards; }
+    #stage .training-fill.complete { animation:none; width:62px; }
+    #stage .floor-effect { opacity:0; transition:opacity .3s ease; }
+    #stage .distribution-layer.floor-applied .floor-effect { opacity:1; }
+    #stage .floor-line { fill:none; stroke:#bd6255; stroke-width:1.8; stroke-dasharray:5 4; stroke-dashoffset:260; }
+    #stage .distribution-layer.floor-applied .floor-line { animation:drawFloor .72s ease forwards; }
+    #stage .floor-label { fill:#a7463d; font-size:12px; font-weight:700; }
+    #stage .sample-bar { transition:none; }
+    #stage .floor-step-card { opacity:0; visibility:hidden; transform:translateY(8px) scale(.98); transform-box:fill-box; transform-origin:center; }
+    #stage .distribution-layer.floor-applied .floor-step-card { animation:floorStepCardIn .48s cubic-bezier(.2,.78,.25,1) .12s forwards; }
+    #stage .distribution-layer.counter-phase .floor-step-card { animation:floorStepCardOut .36s ease forwards; }
+    #stage .dominance-box { fill:none; stroke-width:2.2; }
+    #stage .dominance-box.dominant { stroke:#28816d; stroke-dasharray:6 4; }
+    #stage .dominance-box.dominated { stroke:#c5514d; stroke-dasharray:6 4; }
+    #stage .dominance-pair { stroke-width:2; opacity:0; animation:pairFocus .36s ease var(--pair-delay) forwards; }
+    #stage .dominance-pair.dominant { fill:#28816d; fill-opacity:.22; stroke:#25836d; }
+    #stage .dominance-pair.dominated { fill:#c5514d; fill-opacity:.17; stroke:#c5514d; }
+    #stage .dominance-arrow { fill:none; stroke:#c5514d; stroke-width:2.2; stroke-linecap:round; marker-end:url(#arrowPrune); }
+    #stage .dominance-label { fill:#a7463d; font-size:14px; font-weight:750; }
+    #stage .prune-copy { font-size:16px; font-weight:600; }
+    #stage .prune-title { font-size:18px; font-weight:750; }
+    #stage .prune-notation { font-size:16px; font-weight:800; }
+    #stage .prune-copy-char, #stage .prune-note-char { opacity:0; animation:copyLineIn .18s cubic-bezier(.2,.78,.25,1) var(--char-delay) forwards; }
+    #stage #counterTournament.annotation-wait.visible { transition-delay:.64s; }
+    #stage .dominated-strike { fill:none; stroke:#1d2930; stroke-width:2.5; stroke-linecap:round; stroke-dasharray:300; stroke-dashoffset:300; animation:strike .68s ease 2.92s forwards, strikeFade .28s ease 3.60s forwards; }
+    #stage .pruned-cell, #stage .pruned-policy-label { transform-box:fill-box; transform-origin:center; }
+    #stage .pruned .pruned-cell, #stage .pruned .pruned-policy-label { opacity:0; visibility:hidden; animation:none; }
+    #stage .prune-effects { opacity:1; visibility:visible; pointer-events:none; }
+    #stage .prune-emphasis { opacity:1; visibility:visible; }
+    #stage #mainTournament.pruning .prune-emphasis { animation:pruneEmphasisOut .28s ease 3.60s forwards; }
+    #stage .prune-step-card { opacity:0; visibility:hidden; transform-box:fill-box; transform-origin:center; }
+    #stage #mainTournament.pruning .prune-step-card { animation:pruneCardIn .35s cubic-bezier(.2,.78,.25,1) 2.70s forwards; }
+    #stage .prune-definition-card { opacity:1; visibility:visible; }
+    #stage .prune-condition-copy, #stage .prune-step-copy { will-change:opacity, transform, filter; }
+    #stage .prune-condition-copy { opacity:1; }
+    #stage .prune-step-copy { opacity:0; }
+    #stage #mainTournament.pruning .prune-step-copy { animation:pruneStepIn .48s ease 2.70s forwards; }
+    #stage .prune-conclusion { opacity:0; visibility:hidden; }
+    #stage #mainTournament.pruning .prune-conclusion { animation:pruneConclusionIn .34s ease 3.02s forwards; }
+    #stage #mainTournament.pruned .prune-emphasis { opacity:0; visibility:hidden; animation:none; }
+    #stage #mainTournament.pruned .prune-step-card { opacity:1; visibility:visible; animation:none; transform:none; }
+    #stage #mainTournament.pruned .prune-definition-card { opacity:1; visibility:visible; animation:none; transform:none; }
+    #stage #mainTournament.pruned .prune-condition-copy { opacity:1; visibility:visible; }
+    #stage #mainTournament.pruned .prune-step-copy { opacity:1; visibility:visible; }
+    #stage .prune-text-layer { pointer-events:none; }
+    /* Modification 1 is the last annotation to leave: it stays fully visible
+       until the probability-floor card has finished its fade, then exits. */
+    #stage #mainTournament.pruned.counter-phase .prune-step-card { animation:pruneCardOutAfterFloor .36s ease forwards; }
+    #stage #mainTournament.pruned.counter-phase .prune-definition-card { animation:pruneCardOutAfterFloor .36s ease forwards; }
+    #stage #mainTournament.pruned.counter-phase .prune-text-layer { animation:pruneCardOutAfterFloor .36s ease forwards; }
+    #stage #mainTournament.pruned .prune-conclusion { opacity:1; visibility:visible; animation:none; }
+    #stage .prune-copy-line { opacity:0; animation:copyLineIn .42s cubic-bezier(.2,.78,.25,1) var(--line-delay) forwards; }
+    #stage .floor-step-copy { opacity:1; }
+    #stage .selection-flash { animation:selectionPulse 1.1s ease-in-out 2; }
+    #stage .simulation-guide { visibility:visible; opacity:0; transform:translateY(5px); transition:opacity .6s ease, transform .6s ease; }
+    #stage .simulation-guide.visible { opacity:1; }
+    #stage .simulation-guide.faded { opacity:0; visibility:visible; transform:translateY(-3px); }
+    #stage .flow-dot { fill:var(--green); opacity:0; filter:drop-shadow(0 1px 2px #1d293055); }
+    #stage .flow-dot.active { opacity:1; }
+    #stage .diagram-layer { opacity:0; visibility:hidden; transform:translateY(8px); transition:opacity .48s ease, transform .58s cubic-bezier(.2,.75,.25,1); }
+    #stage .diagram-layer.visible { opacity:1; visibility:visible; transform:translateY(0); }
+    #stage #updates { opacity:1; visibility:visible; transform:translateY(0); }
+    #stage #updates:not(.visible):not(.settled) { opacity:0; visibility:hidden; }
+    #stage .distribution-layer.morphing .sample-body,
+    #stage .distribution-layer.morphing .flow-draw { opacity:0; transition:opacity .18s ease; }
+    #stage .sample-body { transition:opacity .18s ease; }
+    #stage .sample-morph-item { pointer-events:none; }
+    #stage #morphLayer { opacity:0; visibility:hidden; }
+    #stage #morphLayer.visible { opacity:1; visibility:visible; }
+    #stage .sample-morph-item.active { opacity:1; transform-box:fill-box; transform-origin:50% 50%; animation:sampleToOpponent .78s cubic-bezier(.18,.78,.22,1) forwards; }
+    #stage .sample-morph-item.active text { animation:morphInk .5s ease forwards; }
+    #stage .update-opponent { opacity:0; }
+    #stage #updates.visible.morphing .update-opponent { animation:opponentLand .34s cubic-bezier(.18,.78,.22,1) .68s both; }
+    #stage #updates.visible.morphing .update-card { animation-delay:.62s; }
+    #stage #updates.settled .update-opponent { opacity:1; animation:none; }
+    #stage .morph-pending { opacity:0 !important; }
+    #stage .morph-arriving { transform-box:fill-box; transform-origin:50% 50%; animation:opponentLand .34s cubic-bezier(.18,.78,.22,1) .68s both; }
+    #stage .update-card { opacity:0; transform:scale(.94); transform-box:fill-box; transform-origin:50% 50%; }
+    #stage #updates.visible .update-card { opacity:1 !important; visibility:visible; transform:scale(1); animation:updateReveal .52s cubic-bezier(.2,.75,.25,1) both; }
+    #stage #updates.settled .update-card { opacity:1 !important; visibility:visible; transform:scale(1); animation:none; }
+    #stage #updates.settled { opacity:1; visibility:visible; transform:translateY(0); }
+    #stage #updates.visible .update-card { visibility:visible; }
+    #stage #poolLayer.intro { opacity:1; visibility:visible; transform:none; }
+    #stage #poolLayer.intro > .pool-main, #stage #poolLayer.intro > .pool-counter { opacity:0; animation:poolFrameIn .48s cubic-bezier(.2,.78,.25,1) .06s forwards; }
+    #stage #poolLayer.intro > text { opacity:0; animation:poolTextIn .4s cubic-bezier(.2,.78,.25,1) .22s forwards; }
+    #stage #poolLayer.intro > .pool-token { opacity:0; transform-box:fill-box; transform-origin:50% 50%; animation:poolTokenIn .42s cubic-bezier(.2,.82,.25,1) .58s forwards; }
+    #stage .training-note { font-size:14px; font-weight:650; }
+    #stage .round-content { transition:opacity .32s ease, transform .42s cubic-bezier(.2,.75,.25,1); }
+    #stage .round-content.changing { opacity:.12; transform:translateY(4px); }
+    #stage #mainTournament .round-content.changing { opacity:1; transform:none; }
+    #stage .heat-cell { opacity:0; transform-box:fill-box; transform-origin:50% 50%; }
+    #stage .heat-cell.compact-moving, #stage .heat-policy-label.compact-moving { transition:transform .56s cubic-bezier(.18,.78,.22,1); }
+    #stage .heatmap-layer.visible .heat-cell { animation:cellIn .24s cubic-bezier(.2,.82,.25,1) forwards; }
+    #stage .heatmap-layer.visible .heat-label-new { animation:labelIn .22s ease forwards; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(1) { animation-delay:0ms; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(2) { animation-delay:45ms; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(3) { animation-delay:90ms; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(4) { animation-delay:135ms; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(5) { animation-delay:180ms; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(6) { animation-delay:225ms; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(7) { animation-delay:270ms; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(8) { animation-delay:315ms; }
+    #stage .heatmap-layer.visible .heat-cell:nth-of-type(n+9) { animation-delay:360ms; }
+    #stage .heat { stroke:#273638; stroke-width:1; }
+    #stage .sampled { stroke:#1d2930; stroke-width:2.5; }
+    #stage .bar-main { fill:var(--blue); }
+    #stage .bar-counter { fill:var(--orange); }
+    #stage .axis { fill:none; stroke:#82908a; stroke-width:1; }
+    #stage .bar-main, #stage .bar-counter { transform-box:fill-box; transform-origin:50% 100%; transform:scaleY(0); transition:transform .72s cubic-bezier(.2,.75,.25,1) .08s; }
+    #stage .distribution-layer.visible .bar-main, #stage .distribution-layer.visible .bar-counter { transform:scaleY(1); }
+    #stage .flow-draw { stroke-dasharray:900; stroke-dashoffset:900; }
+    #stage .diagram-layer.visible .flow-draw { animation:drawFlow .8s cubic-bezier(.2,.75,.25,1) .08s forwards; }
+    #stage .transfer-token { opacity:0; transform-box:fill-box; transform-origin:50% 50%; }
+    #stage .return-layer.visible .transfer-token { animation:transferToPool 1.1s cubic-bezier(.2,.82,.25,1) both; }
+    #stage .pool-token.incoming { animation:poolArrive .72s cubic-bezier(.2,.82,.25,1) both; }
+    #stage.settled .flow-draw { stroke-dashoffset:0; }
+    #stage.settled .bar-main, #stage.settled .bar-counter { transform:scaleY(1); }
+    #stage.settled .heat-cell { opacity:1; transform:none; }
+    #stage.settled .transfer-token { animation:none; opacity:1; transform:none; }
+    @keyframes selectionPulse { 0%,100% { opacity:.35; } 35%,70% { opacity:1; } }
+    @keyframes trainProgress { from { width:0; } to { width:62px; } }
+    @keyframes drawFloor { to { stroke-dashoffset:0; } }
+    @keyframes pairFocus { from { opacity:0; } to { opacity:1; } }
+    @keyframes strike { to { stroke-dashoffset:0; } }
+    @keyframes strikeFade { to { opacity:0; } }
+    @keyframes pruneEmphasisOut { to { opacity:0; visibility:hidden; } }
+    @keyframes pruneDefinitionOut { to { opacity:0; visibility:hidden; transform:translateY(-4px) scale(.985); } }
+    @keyframes pruneCardIn { from { opacity:0; visibility:hidden; transform:translateY(7px) scale(.97); } to { opacity:1; visibility:visible; transform:translateY(0) scale(1); } }
+    @keyframes pruneConditionOut {
+      from { opacity:1; transform:translateY(0); filter:blur(0); }
+      55% { opacity:.16; transform:translateY(-2px); filter:blur(.35px); }
+      to { opacity:0; transform:translateY(-5px); filter:blur(1px); }
+    }
+    @keyframes pruneStepIn {
+      from { opacity:0; transform:translateY(5px); filter:blur(1px); }
+      48% { opacity:.62; transform:translateY(1px); filter:blur(.3px); }
+      to { opacity:1; transform:translateY(0); filter:blur(0); }
+    }
+    @keyframes pruneCardOut { from { opacity:1; visibility:visible; transform:translateY(0) scale(1); } to { opacity:0; visibility:hidden; transform:translateY(-5px) scale(.985); } }
+    @keyframes pruneCardOutAfterFloor {
+      0%,55% { opacity:1; visibility:visible; transform:translateY(0) scale(1); }
+      100% { opacity:0; visibility:hidden; transform:translateY(-5px) scale(.985); }
+    }
+    @keyframes pruneConclusionIn { from { opacity:0; visibility:visible; transform:translateY(4px); } to { opacity:1; visibility:visible; transform:translateY(0); } }
+    @keyframes copyLineIn { from { opacity:0; transform:translateY(4px); filter:blur(.8px); } to { opacity:1; transform:translateY(0); filter:blur(0); } }
+    @keyframes floorStepCardIn { from { opacity:0; visibility:hidden; transform:translateY(8px) scale(.98); } to { opacity:1; visibility:visible; transform:translateY(0) scale(1); } }
+    @keyframes floorStepCardOut { from { opacity:1; visibility:visible; transform:translateY(0) scale(1); } to { opacity:0; visibility:hidden; transform:translateY(-4px) scale(.99); } }
+    @keyframes prunedCellOut { to { opacity:0; transform:scale(.72); } }
+    @keyframes opponentLand { from { opacity:0; } 62% { opacity:1; } to { opacity:1; } }
+    @keyframes sampleToOpponent { from { opacity:1; transform:translate(0,0) scale(1); } 72% { opacity:1; transform:translate(var(--morph-x),var(--morph-y)) scale(.34); } to { opacity:0; transform:translate(var(--morph-x),var(--morph-y)) scale(.3); } }
+    @keyframes morphInk { from { opacity:1; } 62% { opacity:.18; } to { opacity:0; } }
+    @keyframes updateReveal { from { opacity:0; transform:scale(.94) translateY(8px); } to { opacity:1; transform:scale(1) translateY(0); } }
+    @keyframes drawFlow { to { stroke-dashoffset:0; } }
+    @keyframes cellIn { from { opacity:0; transform:scale(.7); } to { opacity:1; transform:scale(1); } }
+    @keyframes labelIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes transferToPool { from { opacity:.1; transform:translateY(270px) scale(.72); } 58% { opacity:1; transform:translateY(38px) scale(1.04); } to { opacity:1; transform:none; } }
+    @keyframes poolArrive { from { opacity:0; transform:translateY(12px) scale(.72); } 65% { opacity:1; transform:translateY(-2px) scale(1.05); } to { opacity:1; transform:none; } }
+    @keyframes poolFrameIn { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:scale(1); } }
+    @keyframes poolTextIn { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
+    @keyframes poolTokenIn { from { opacity:0; transform:scale(.5) translateY(8px); } 70% { opacity:1; transform:scale(1.06) translateY(-1px); } to { opacity:1; transform:none; } }
+    .frame-controls { position:absolute; z-index:4; top:19px; left:375px; display:flex; gap:7px; align-items:center; }
+    .icon-button { display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:#fff; }
+    .icon-button:hover { background:#eff4ef; }
+    .icon-button:disabled { opacity:.35; cursor:default; }
+    #playBtn { color:#fff; background:var(--ink); border-color:var(--ink); }
+    .icon-button svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .speed-group { display:flex; gap:3px; margin-left:6px; padding-left:7px; border-left:1px solid var(--line); }
+    .speed { border:0; border-radius:4px; padding:5px 7px; color:var(--muted); background:transparent; font-size:12px; }
+    .speed[aria-pressed="true"] { color:#245c92; background:#e7eff9; }
+    .progress-panel { display:flex; align-items:center; gap:12px; min-height:50px; padding:12px 4px 0; }
+    .progress-panel label, #stepCount { color:var(--muted); font-size:12px; white-space:nowrap; }
+    #timeline { width:100%; accent-color:var(--green); cursor:pointer; }
+    #stepCount { min-width:48px; text-align:right; }
+    .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+    @media (max-width:700px) { .page { padding:0; } .recording-frame { border-left:0; border-right:0; } .frame-header { height:60px; padding:0 14px; } h1 { font-size:16px; } .eyebrow { font-size:8px; } .phase { min-width:auto; gap:5px; } #phaseNo { width:22px; height:22px; font-size:10px; } #phaseTitle { min-width:100px; font-size:9px; } .frame-controls { top:22px; left:235px; gap:3px; } .icon-button { width:25px; height:25px; } .icon-button svg { width:13px; height:13px; } .speed-group { display:none; } .progress-panel { padding:10px 14px; } }
+</style>
+<style>
+  #stage .panel,#stage .pool-main,#stage .pool-counter,#stage .solver,#stage .token-main,#stage .token-counter,#stage .token-new,#stage .token-opponent { fill-opacity:.22 !important; }
+  #stage .panel,#stage .pool-main,#stage .pool-counter { fill:transparent !important; }
+  #stage .solver { fill:rgba(232,212,127,.22) !important; }
+  #stage .heat-cell { fill-opacity:.78; }
+</style>
+<style>
+  #stage .panel { fill:rgba(16,25,27,.72); stroke:#526866; }
+  #stage text { fill:#dce8e3; }
+  .frame-header { background:rgba(10,17,18,.82); border-color:#526866; }
+  .icon-button { color:#dce8e3; background:rgba(255,255,255,.08); border-color:#526866; }
+</style>
+<style>
+  #stage .panel,#stage .pool-main,#stage .pool-counter { fill:transparent !important; }
+  #stage .solver { fill:rgba(232,212,127,.14) !important; }
+  #stage .token-main,#stage .token-counter,#stage .token-new,#stage .token-opponent {
+    fill-opacity:.16 !important;
+  }
+  #stage .dominance-pair { fill-opacity:.18 !important; }
+  #stage .heat-cell { fill-opacity:.78 !important; }
+  #stage rect[fill]:not(.heat-cell) { fill-opacity:.16 !important; }
+  #stage .train-fill,.bar-main,.bar-counter { fill-opacity:.82 !important; }
+</style>
+<style>
+  .page { width:100%; padding:0; }
+  .recording-frame { width:100%; aspect-ratio:1 / 1; }
+  .frame-controls { display:none !important; }
+</style>
+<style id="white-theme">
+  :root { --ink:#1d2930; --muted:#66736d; --paper:#fffefa; --line:#d4ddd6; }
+  body { background:#eef1ee !important; color:var(--ink) !important; }
+  .page { padding:22px 24px 28px !important; }
+  .recording-frame { background:var(--paper) !important; border-color:#cbd5ce !important; box-shadow:0 12px 30px rgba(28,39,48,.10) !important; }
+  .frame-header { background:#fffefaf2 !important; border-color:#e0e6df !important; }
+  .frame-header h1,.eyebrow,#phaseTitle { color:var(--ink) !important; }
+  #stage { background:#fffefa !important; }
+  #stage text { fill:var(--ink) !important; }
+  #stage .muted { fill:var(--muted) !important; }
+  #stage .panel { fill:#fffefa !important; stroke:#b9c7bf !important; }
+  #stage .pool-main { fill:#f3f7fd !important; stroke:#7898be !important; }
+  #stage .pool-counter { fill:#fffaf0 !important; stroke:#c89650 !important; }
+  #stage .token-main { fill:#d8e6f7 !important; stroke:#7194bd !important; }
+  #stage .token-counter { fill:#ffe5b8 !important; stroke:#d29349 !important; }
+  #stage .token-new { fill:#d8f0e2 !important; stroke:#2f9079 !important; }
+  #stage .token-opponent { fill:#eef2ef !important; stroke:#87958d !important; }
+  #stage .solver { fill:#fff0bd !important; stroke:#b5852e !important; }
+  #stage .pool-main text,#stage .pool-counter text,#stage .panel-title,#stage .subhead,#stage .label,#stage .tiny,#stage .small { fill:var(--ink) !important; }
+  #stage .matchup-label,#stage .selection-label { fill:#405049 !important; stroke:#fffefa !important; }
+  #stage .selection-label { stroke-width:5px !important; }
+  #stage .selection-arrow,#stage .selection { stroke:#4f6d78 !important; }
+  #stage .matchup-flow { stroke:#4f6d78 !important; }
+  #stage .flow { stroke:#687b78 !important; }
+  #stage .return-flow { stroke:var(--green) !important; }
+  #stage .dominance-label,#stage .floor-label { fill:#a7463d !important; }
+  #stage .dominance-arrow,#stage .dominated-strike { stroke:#c5514d !important; }
+  #stage .dominance-pair.dominant { fill:#28816d !important; fill-opacity:.22 !important; stroke:#25836d !important; }
+  #stage .dominance-pair.dominated { fill:#c5514d !important; fill-opacity:.17 !important; stroke:#c5514d !important; }
+  #stage .pbt-pool,#stage .fxp-pool,#stage .ours-pool { fill:#fffefa !important; stroke:#b9c7bf !important; }
+  #stage .pbt-meta-box,#stage .fxp-meta-box,#stage .ours-meta-card { fill:#f3d875 !important; stroke:#987326 !important; }
+  #stage .pbt-meta-box text,#stage .ours-meta-card text { fill:#302b1b !important; }
+  #stage .fxp-pool-main { fill:#f6f9fd !important; stroke:#aebfd1 !important; }
+  #stage .fxp-pool-counter { fill:#fffaf1 !important; stroke:#d7bd91 !important; }
+  #stage .fxp-pool-main text,#stage .fxp-pool-counter text { fill:#26353b !important; }
+  #stage .fxp-training-card { fill:#fff !important; stroke:#cfd8e2 !important; }
+  #stage .ours-shell,#stage .ours-analysis-shell { fill:#fff !important; stroke:#aebfd1 !important; }
+  #stage .ours-flow-box { fill:#f7faff !important; stroke:#213d69 !important; }
+  #stage .ours-main-card { fill:#dce9f4 !important; }
+  #stage .ours-counter-card { fill:#f6e7b5 !important; }
+  #stage .leader,#stage .pbt-arrow,#stage .fxp-arrow,#stage .fxp-selfplay-arc,#stage .ours-selfplay-arc,#stage .ours-double-arrow,#stage .ours-flow-arrow { stroke:#1d2930 !important; }
+  #stage .dashed-panel,#stage .practice-shell,#stage .fxp-joint-frame,#stage .fxp-main-frame,#stage .ours-prune-frame { fill:none !important; }
+  #stage .heat-label,#stage .legend-label,#stage .axis-label,#stage .ours-axis-label { fill:var(--ink) !important; }
+  #stage .heat-cell,#stage .ours-heat-cell { stroke:#fffefa !important; }
+  .frame-header,.progress-panel { display:flex !important; }
+  .progress-panel { background:#fffefa !important; }
+  .progress-panel label,#stepCount { color:var(--muted) !important; }
+  #timeline { accent-color:var(--green) !important; }
+  .frame-controls { display:flex !important; }
+  #playBtn,#resetBtn,.speed-group { display:flex !important; }
+</style>
+
+<style id="web-version-theme">
+  html { overflow:hidden; }
+  html,body,.page,#stage,.frame-header { background:transparent !important; }
+  .recording-frame,.progress-panel { background:rgba(255,255,255,.5) !important; }
+  .page { width:100%; padding:0 !important; }
+  .recording-frame { aspect-ratio:1000 / 620; }
+  .frame-controls { position:static; display:flex !important; gap:5px; flex-shrink:0; }
+  .progress-panel { min-height:50px; padding:8px 10px; gap:10px; }
+  .progress-panel label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .progress-panel #timeline { min-width:45px; flex:1; width:auto; }
+  .progress-panel #stepCount { min-width:50px; font-variant-numeric:tabular-nums; }
+  .progress-panel .speed-group { gap:1px; margin-left:2px; padding-left:4px; }
+  @media (max-width:480px) {
+    .progress-panel { gap:5px; padding:6px; }
+    .progress-panel .speed-group { display:none !important; }
+  }
+</style>
+<style id="readable-embed-theme">
+  .recording-frame { aspect-ratio:960 / 610; }
+  #stage .small { font-size:17px; }
+  #stage .tiny { font-size:16px; }
+  #stage .label { font-size:18px; }
+  #stage .panel-title,#stage .pool-title { font-size:20px; }
+  #stage .training-note,#stage .matchup-label,#stage .selection-label { font-size:17px; }
+  #stage .floor-label { font-size:15px; }
+  #stage .dominance-label { font-size:17px; }
+  #stage .prune-copy,#stage .prune-notation { font-size:18px; }
+  #stage .prune-title { font-size:21px; }
+  #stage .panel,#stage .pool-main,#stage .pool-counter,#stage .solver,#stage .token-main,#stage .token-counter,#stage .token-new,#stage .token-opponent { fill-opacity:1 !important; }
+  :root { --paper:#fff; --ink:#16252e; --muted:#40534d; }
+  html,body { margin:0; min-width:0; background:transparent !important; }
+  html.is-readable-embed { overflow:hidden; }
+  .page { width:100%; padding:0 !important; background:#fff !important; border-radius:12px; overflow:hidden; transition:background-color .3s ease; }
+  html.is-spotlit .page,.page:hover,.page:focus-within { background:#fff !important; }
+  .recording-frame,.progress-panel,#stage,.frame-header { background:transparent !important; }
+  .recording-frame { width:100%; border:0 !important; box-shadow:none !important; }
+  #stage { text-rendering:optimizeLegibility; }
+  #stage .heat-cell { fill-opacity:1 !important; }
+  .sr-only { top:0; left:0; }
+  #playBtn,#resetBtn { display:grid !important; }
+  #stage .panel,#stage .compare-panel { fill:rgba(255,255,255,.48) !important; }
+  .frame-header { display:none !important; }
+  .frame-controls { position:static; display:flex !important; flex-shrink:0; align-items:center; gap:5px; }
+  .progress-panel { display:flex !important; min-height:54px; padding:9px 12px; gap:10px; border-top:1px solid rgba(64,83,77,.18); }
+  .progress-panel label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .progress-panel #timeline { width:auto; min-width:40px; flex:1; }
+  .progress-panel #stepCount { min-width:46px; font:600 13px/1.2 "Segoe UI",Arial,sans-serif; color:var(--ink) !important; }
+  .icon-button { width:32px; height:32px; flex-shrink:0; }
+  .icon-button svg { width:16px; height:16px; }
+  .speed { font-size:13px; }
+  @media (max-width:540px) { .progress-panel { padding:8px; gap:7px; } .speed-group { display:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .page { transition:none; } }
+</style>
+</head>
+<body>
+  <main class="page">
+    <section class="recording-frame" aria-label="FXP animation recording area">
+      <svg id="stage" viewBox="20 70 960 610" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Fictitious Cross-Play policy evolution">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 L8.5 5 L1 9" fill="none" stroke="#82908a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
+          <marker id="arrowSelection" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 L8.5 5 L1 9" fill="none" stroke="#4f6d78" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
+          <marker id="arrowGreen" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 L8.5 5 L1 9" fill="none" stroke="#28816d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
+          <marker id="arrowPrune" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L8.5 5 L1 9 Z" fill="#c5514d"/></marker>
+          <marker id="matchArrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#4f6d78"/></marker>
+          <linearGradient id="winRateScaleVertical" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#c96d5b"/><stop offset="50%" stop-color="#f1eee1"/><stop offset="100%" stop-color="#4d9b80"/></linearGradient>
+        </defs>
+        <g id="layer"></g>
+      </svg>
+    </section>
+    <div class="progress-panel">
+      <div class="frame-controls" aria-label="Playback controls">
+        <button class="icon-button" id="prevBtn" title="Previous step" aria-label="Previous step"><svg viewBox="0 0 20 20"><path d="M12 4 L6 10 L12 16"/></svg></button>
+        <button class="icon-button" id="playBtn" title="Play" aria-label="Play"><svg viewBox="0 0 20 20"><path id="playIcon" d="M6 4 L15 10 L6 16 Z"/></svg></button>
+        <button class="icon-button" id="nextBtn" title="Next step" aria-label="Next step"><svg viewBox="0 0 20 20"><path d="M8 4 L14 10 L8 16"/></svg></button>
+        <button class="icon-button" id="resetBtn" title="Reset" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M4 8 A6.5 6.5 0 1 1 4 13 M4 3 V8 H9"/></svg></button>
+        <div class="speed-group" aria-label="Playback speed"><button class="speed" data-speed="0.7" aria-pressed="false">0.7x</button><button class="speed" data-speed="1" aria-pressed="true">1x</button><button class="speed" data-speed="1.5" aria-pressed="false">1.5x</button></div>
+      </div>
+      <label for="timeline">Animation group</label><input id="timeline" type="range" min="0" value="0" aria-label="Animation group"><output id="stepCount" for="timeline"></output>
+    </div>
+    <div id="liveRegion" class="sr-only" aria-live="polite"></div>
+  </main>
+<script>
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg', steps=[];
+  const node=(tag,attrs={},value)=>{const e=document.createElementNS(NS,tag);Object.entries(attrs||{}).forEach(([k,v])=>e.setAttribute(k,v));if(value!==undefined)e.textContent=value;return e;};
+  const text=(p,x,y,value,cls='',anchor='middle')=>{const e=node('text',{x,y,class:cls,'text-anchor':anchor},value);p.append(e);return e;};
+  const symbol=(kind,index,x,y,size=24)=>{const e=node('text',{class:'math','font-size':size});const left=x-size*.45,script=left+size*.57;e.append(node('tspan',{x:left,y:y+size*.23},'π'));e.append(node('tspan',{class:'index',x:script,y:y-size*.2},index));e.append(node('tspan',{class:'index',x:script,y:y+size*.43},kind));return e;};
+  const heat=v=>{const low=[201,109,91],mid=[241,238,225],high=[77,155,128],a=v<.5?low:mid,b=v<.5?mid:high,t=v<.5?v*2:(v-.5)*2;return 'rgb('+a.map((c,i)=>Math.round(c+(b[i]-c)*t)).join(',')+')';};
+  const arrow=(p,d,klass='flow')=>p.append(node('path',{d,class:klass}));
+  const card=(p,x,y,w,h,title,klass='panel')=>{p.append(node('rect',{x,y,width:w,height:h,rx:10,class:klass}));text(p,x+16,y+25,title,'label','start');};
+  const richText=(p,x,y,parts,cls='small',anchor='start')=>{const e=node('text',{x,y,class:cls,'text-anchor':anchor});parts.forEach(part=>e.append(node('tspan',part.sub?{'baseline-shift':'sub','font-size':'.72em'}:{},part.text)));p.append(e);return e;};
+  const animatedRichText=(p,x,y,parts,cls,firstDelay,stepDelay,anchor='start')=>{const e=node('text',{x,y,class:cls,'text-anchor':anchor});let index=0;const appendChar=(value,sub=false)=>{const attrs={class:'prune-copy-char','style':'--char-delay:'+((firstDelay+index*stepDelay).toFixed(3))+'s'};if(sub){attrs['baseline-shift']='sub';attrs['font-size']='.72em';}e.append(node('tspan',attrs,value));index++;};parts.forEach(part=>{if(part.pi){appendChar('π');appendChar(part.pi,true);}else Array.from(part.text).forEach(character=>appendChar(character));});p.append(e);return e;};
+  const animatedCharacters=(p,x,y,value,cls,firstDelay,stepDelay,anchor='middle')=>{const e=node('text',{x,y,class:cls,'text-anchor':anchor});Array.from(value).forEach((character,index)=>e.append(node('tspan',{class:'prune-note-char','style':'--char-delay:'+((firstDelay+index*stepDelay).toFixed(3))+'s'},character)));p.append(e);return e;};
+  const policyToken=(p,id,kind,index,x,y,w=50,h=32,klass)=>{const g=node('g',{id,'data-kind':kind,'data-index':index});g.append(node('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:5,class:klass||('token-'+(kind==='M'?'main':'counter'))}));g.append(symbol(kind,index,x,y,19));p.append(g);return g;};
+  const opponentToken=(p,id,x,y,kind,index)=>{const g=node('g',{id,'data-kind':'opponent'});g.append(node('rect',{x:x-46,y:y-18,width:92,height:36,rx:5,class:'token-opponent'}));kind?g.append(symbol(kind,index,x,y,19)):text(g,x,y+4,'opponent','small');p.append(g);return g;};
+  const layout={mainX:95,counterX:545,poolY:92,poolW:300,poolH:96,poolGap:150,heatY:210,heatH:205,cardW:360,solverY:437,solverH:52,sampleY:510,sampleH:112,updateY:510,updateH:150};
+  const pools={main:[],counter:[]};
+  const payoffProbabilities=(matrix,excludeDiagonal=false)=>{
+    const scores=matrix.map((row,i)=>{
+      let total=0,count=0;
+      row.forEach((value,j)=>{if(!excludeDiagonal||i!==j){total+=value;count++;}});
+      // Use only payoff above an even match as positive sampling mass. A policy
+      // that loses to the pool therefore gets an exact zero before FXP*'s floor.
+      return count?Math.max(0,total/count-.5):0;
+    });
+    const total=scores.reduce((sum,value)=>sum+value,0)||1;
+    return scores.map(value=>value/total);
+  };
+  const counterOpponentProbabilities=matrix=>{
+    const scores=matrix[0].map((_,column)=>1-matrix.reduce((sum,row)=>sum+row[column],0)/matrix.length);
+    const total=scores.reduce((sum,value)=>sum+value,0)||1;
+    return scores.map(value=>value/total);
+  };
+  const applyProbabilityFloor=(values,floor)=>{
+    if(values.length*floor>=1)throw new RangeError('Probability floor must leave mass for at least one policy');
+    const result=values.slice(),fixed=new Set();
+    for(let pass=0;pass<values.length;pass++){
+      const newlyFixed=result.map((value,index)=>value<floor&&!fixed.has(index)?index:-1).filter(index=>index>=0);
+      if(!newlyFixed.length)break;
+      newlyFixed.forEach(index=>{fixed.add(index);result[index]=floor;});
+      const donors=result.map((_,index)=>index).filter(index=>!fixed.has(index));
+      const donorMass=donors.reduce((sum,index)=>sum+result[index],0),remaining=1-fixed.size*floor;
+      donors.forEach(index=>{result[index]=donorMass?result[index]*remaining/donorMass:remaining/donors.length;});
+    }
+    result[result.length-1]+=1-result.reduce((sum,value)=>sum+value,0);
+    return result;
+  };
+  const probabilityFloor=.15;
+  const rounds={
+    2:{mainMatrix:[[.50,.08],[.92,.50]]},
+    3:{mainMatrix:[[.50,.08,.20,.42],[.92,.50,.35,.58],[.80,.65,.50,.55],[.58,.42,.45,.50]]},
+    4:{mainMatrix:[[.50,.08,.20,.42,.04,.45],[.92,.50,.35,.58,.18,.22],[.80,.65,.50,.55,.20,.40],[.58,.42,.45,.50,.24,.52],[.96,.82,.80,.76,.50,.30],[.55,.78,.60,.48,.70,.50]]}
+  };
+  // The counter view reuses the main payoff cells at M rows × C columns.
+  const counterMatrixFor=(matrix,round)=>Array.from({length:round-1},(_,mainIndex)=>Array.from({length:round-1},(_,counterIndex)=>matrix[mainIndex*2][counterIndex*2+1]));
+  const policiesForRound=r=>{const main=[],counter=[],combined=[];for(let i=1;i<r;i++){main.push(['M',i]);counter.push(['C',i]);combined.push(['M',i],['C',i]);}return {main,counter,combined};};
+  const group=(id,klass='diagram-layer')=>{const g=node('g',{id,class:klass});$('layer').append(g);return g;};
+  const poolLayer=group('poolLayer');
+  const jointGuide=group('jointGuide','simulation-guide');
+  const counterGuide=group('counterSimulation','simulation-guide');
+  const mainHeat=group('mainTournament','diagram-layer heatmap-layer');
+  const mainSolver=group('mainSolver','diagram-layer');
+  const mainSample=group('mainDistribution','diagram-layer distribution-layer');
+  const counterHeat=group('counterTournament','diagram-layer heatmap-layer');
+  const counterSolver=group('counterSolver','diagram-layer');
+  const counterSample=group('counterDistribution','diagram-layer distribution-layer');
+  const updates=group('updates','diagram-layer');
+  const mainReturn=group('mainReturn','diagram-layer return-layer');
+  const counterReturn=group('counterReturn','diagram-layer return-layer');
+  const morphLayer=group('morphLayer','morph-layer');
+  let pruneCompactTimer=null,pruneFinishTimer=null,pruneRevision=0,floorFrameToken=0,floorTransitionTimer=null,floorAnimationFrame=null;
+
+  function renderPools() {
+    poolLayer.replaceChildren();
+    card(poolLayer,layout.mainX,layout.poolY,layout.poolW,layout.poolH,'Main pool','pool-main');
+    card(poolLayer,layout.counterX,layout.poolY,layout.poolW,layout.poolH,'Counter pool','pool-counter');
+    const draw=(list,x,kind,incoming)=>list.forEach((n,i)=>{const col=i%5,row=Math.floor(i/5),id=n===2?(kind==='M'?'mainPoolNew':'counterPoolNew'):'pool'+kind+n;const token=policyToken(poolLayer,id,kind,n,x+48+col*49,layout.poolY+61+row*25,43,23);token.classList.add('pool-token');if(n===incoming)token.classList.add('incoming');});
+    draw(pools.main,layout.mainX,'M',poolLayer.dataset.incomingMain?+poolLayer.dataset.incomingMain:0);draw(pools.counter,layout.counterX,'C',poolLayer.dataset.incomingCounter?+poolLayer.dataset.incomingCounter:0);
+  }
+  function renderGuides() {
+    jointGuide.replaceChildren();
+    jointGuide.append(node('rect',{x:layout.mainX-12,y:78,width:layout.counterX+layout.poolW-layout.mainX+24,height:120,rx:14,class:'selection'}));
+    text(jointGuide,500,101,'Game simulation','selection-label');
+    // The joint simulation arrow leaves the bottom midpoint of the selection
+    // frame and lands on the right midpoint of the main heatmap.
+    const jointFrameX=layout.mainX-12,jointFrameW=layout.counterX+layout.poolW-layout.mainX+24;
+    const jointSourceX=jointFrameX+jointFrameW/2,jointTargetX=layout.mainX+layout.cardW;
+    arrow(jointGuide,'M'+jointSourceX+' 198 V'+(layout.heatY+layout.heatH/2)+' H'+jointTargetX,'selection-arrow');
+    counterGuide.replaceChildren();
+    counterGuide.append(node('rect',{x:layout.mainX-12,y:78,width:layout.poolW+24,height:120,rx:14,class:'selection'}));
+    text(counterGuide,layout.mainX+layout.poolW/2,101,'Game simulation','selection-label');
+    // Leave the main-pool frame from its right midpoint, then enter the
+    // counter heatmap at its left midpoint.
+    const counterFrameRight=layout.mainX+layout.poolW+12,counterTargetX=layout.counterX;
+    const gapX=layout.mainX+layout.cardW+15;
+    arrow(counterGuide,'M'+counterFrameRight+' 138 H'+gapX+' V'+(layout.heatY+layout.heatH/2)+' H'+counterTargetX,'selection-arrow');
+  }
+  function renderHeatmap(g,title,x,rows,cols,values,maxCells) {
+    let content=g.querySelector('.round-content');
+    let oldRows=Number(g.dataset.rows||0),oldCols=Number(g.dataset.cols||0),fresh=!content;
+    if (content && (rows.length<oldRows || cols.length<oldCols)) {
+      g.replaceChildren();
+      content=null;
+      oldRows=0;
+      oldCols=0;
+      fresh=true;
+    }
+    if (!content) {
+      content=node('g',{class:'round-content'});
+      g.append(content);
+      card(content,x,layout.heatY,layout.cardW,layout.heatH,title);
+    }
+    const cell=Math.min(28,(layout.heatH-76)/maxCells),gridW=cols.length*cell,gridH=rows.length*cell,left=x+104,top=layout.heatY+66;
+    const labelSize=Math.max(14,Math.min(18,cell*.65));
+    cols.forEach(([kind,index],i)=>{
+      if (fresh || i>=oldCols) {const label=symbol(kind,index,left+i*cell+cell/2,top-13,labelSize);label.classList.add('heat-policy-label','heat-label-new');label.setAttribute('data-col-policy',i);content.append(label);}
+    });
+    rows.forEach(([kind,index],i)=>{
+      if (fresh || i>=oldRows) {const label=symbol(kind,index,left-20,top+i*cell+cell*.67,labelSize);label.classList.add('heat-policy-label','heat-label-new');label.setAttribute('data-row-policy',i);content.append(label);}
+    });
+    let newCells=0;
+    values.forEach((row,i)=>row.forEach((v,j)=>{
+      if (fresh || i>=oldRows || j>=oldCols) {
+        const cellNode=node('rect',{x:left+j*cell,y:top+i*cell,width:cell,height:cell,fill:heat(v),class:'heat heat-cell new-cell','data-row':i,'data-col':j,'data-win-rate':v});
+        cellNode.style.animationDelay=Math.min(420,newCells*35)+'ms';
+        content.append(cellNode);
+        newCells++;
+      }
+    }));
+    // Keep the payoff scale pinned beside the grid; expanding the matrix must
+    // not make the legend jump or stretch along with the newly added policies.
+    // Keep the scale to the far left of the row labels; it must not consume
+    // the label column or crowd the heatmap itself.
+    const legendX=x+34,legendHeight=cell*maxCells;
+    let legend=content.querySelector('[data-heat-legend]');
+    let legendTitle=content.querySelector('[data-heat-legend-title]');
+    let legendHigh=content.querySelector('[data-heat-legend-high]');
+    let legendLow=content.querySelector('[data-heat-legend-low]');
+    if (!legend) {
+      legend=node('rect',{x:legendX,y:top,width:10,height:legendHeight,rx:3,fill:'url(#winRateScaleVertical)','data-heat-legend':'true'});
+      content.append(legend);
+      legendTitle=text(content,legendX+5,top-10,'','tiny muted','middle');
+      legendTitle.setAttribute('data-heat-legend-title','true');
+      legendHigh=text(content,legendX+17,top+5,'1','tiny muted','start');
+      legendHigh.setAttribute('data-heat-legend-high','true');
+      legendLow=text(content,legendX+17,top+legendHeight-2,'0','tiny muted','start');
+      legendLow.setAttribute('data-heat-legend-low','true');
+    } else {
+      legend.setAttribute('x',legendX);
+      legend.setAttribute('y',top);
+      legendTitle.setAttribute('x',legendX+5);
+      legendTitle.setAttribute('y',top-10);
+      legendTitle.setAttribute('text-anchor','middle');
+      legendHigh.setAttribute('x',legendX+17);
+      legendHigh.setAttribute('y',top+5);
+      legendHigh.setAttribute('text-anchor','start');
+      legendLow.setAttribute('x',legendX+17);
+      legendLow.setAttribute('y',top+legendHeight-2);
+      legendLow.setAttribute('text-anchor','start');
+    }
+    legendTitle.textContent='WIN RATE';
+    legendTitle.setAttribute('font-size','12');
+    g.dataset.rows=rows.length;
+    g.dataset.cols=cols.length;
+  }
+  function renderSolver(g,x,subtitle) {g.replaceChildren();const content=node('g',{class:'round-content'});g.append(content);content.append(node('path',{d:'M'+x+' '+(layout.heatY+layout.heatH)+' V'+layout.solverY,class:'flow flow-draw'}));content.append(node('rect',{x:x-85,y:layout.solverY,width:170,height:layout.solverH,rx:9,class:'solver'}));text(content,x,layout.solverY+22,'Meta Solver','label');text(content,x,layout.solverY+41,subtitle,'tiny muted');}
+  function renderDistribution(g,x,policies,probabilities,label,floor=0) {
+    g.replaceChildren();
+    const content=node('g',{class:'round-content'});g.append(content);
+    content.append(node('path',{d:'M'+(x+layout.cardW/2)+' '+(layout.solverY+layout.solverH)+' V'+layout.sampleY,class:'flow flow-draw'}));
+    const body=node('g',{class:'sample-body',id:x===layout.mainX?'mainSampleBody':'counterSampleBody'});content.append(body);card(body,x,layout.sampleY,layout.cardW,layout.sampleH,label);
+    text(body,x+layout.cardW-12,layout.sampleY+49,'sampling probability','tiny','end');
+    const maxBars=Math.max(1,probabilities.length),stride=Math.min(43,(layout.cardW-54)/maxBars),left=x+layout.cardW/2-(probabilities.length*stride)/2,bottom=layout.sampleY+88;
+    probabilities.forEach((p,i)=>{const h=Math.max(0,Math.min(62,p*145)),klass=policies[i][0]==='C'?'bar-counter':'bar-main';body.append(node('rect',{x:left+i*stride+4,y:bottom-h,width:Math.max(15,stride-9),height:h,rx:2,class:klass+' sample-bar','data-probability':p,'data-policy-index':i}));body.append(symbol(policies[i][0],policies[i][1],left+i*stride+stride/2+4,layout.sampleY+103,Math.max(11,Math.min(16,stride*.44))));});
+    body.append(node('path',{d:'M'+left+' '+bottom+' H'+(left+probabilities.length*stride),class:'axis'}));
+    if(floor){
+      const floorY=bottom-floor*145,effect=node('g',{class:'floor-effect'});
+      effect.append(node('path',{d:'M'+left+' '+floorY+' H'+(left+probabilities.length*stride),class:'floor-line'}));
+      text(effect,left+4,floorY-5,'floor','floor-label','start');body.append(effect);
+      const stepCard=node('g',{class:'floor-step-card'}),stepX=x+layout.cardW+18,stepY=layout.sampleY+7,floorW=300;
+      stepCard.append(node('rect',{x:stepX,y:stepY,width:floorW,height:96,rx:17,fill:'#edf5f2','fill-opacity':'.86',stroke:'#d2e4dc','stroke-width':'1.5',filter:'drop-shadow(0 10px 22px #273b3548)'}));
+      stepCard.append(node('path',{d:'M'+(stepX+17)+' '+(stepY+2)+' H'+(stepX+floorW-17),stroke:'#ffffff','stroke-opacity':'.96','stroke-width':'2.5','stroke-linecap':'round'}));
+      const stepCopy=node('g',{class:'floor-step-copy'});
+      animatedRichText(stepCopy,stepX+18,stepY+35,[{text:'Modification '},{text:'2'}],'prune-title',.30,.035,'start');
+      animatedRichText(stepCopy,stepX+18,stepY+72,[{text:'raise weak probabilities to floor'}],'prune-copy',.72,.024,'start');
+      stepCard.append(stepCopy);
+      content.append(stepCard);
+    }
+  }
+  function renderPruneOverlay(g,policies,matrix){
+    const dominant=policies.findIndex(([kind,index])=>kind==='M'&&index===3),dominated=policies.findIndex(([kind,index])=>kind==='C'&&index===1);
+    if(dominant<0||dominated<0||!matrix[dominant].every((value,column)=>value>matrix[dominated][column]))throw new Error('FXP* prune example must show strict dominance');
+    const content=g.querySelector('.round-content'),first=content.querySelector('.heat-cell');if(!first)return;
+    const x=+first.getAttribute('x'),y=+first.getAttribute('y'),cell=+first.getAttribute('width'),size=cell*policies.length;
+    content.querySelectorAll('.heat-cell').forEach(cellNode=>{if(+cellNode.dataset.row===dominated||+cellNode.dataset.col===dominated)cellNode.classList.add('pruned-cell');});
+    content.querySelectorAll('[data-row-policy="'+dominated+'"],[data-col-policy="'+dominated+'"]').forEach(label=>label.classList.add('pruned-policy-label'));
+    const overlay=node('g',{class:'prune-effects'}),emphasis=node('g',{class:'prune-emphasis'}),dominantY=y+dominant*cell,dominatedY=y+dominated*cell;
+    emphasis.append(node('rect',{x:x-30,y:dominantY-1,width:size+32,height:cell+2,rx:2,class:'dominance-box dominant'}));
+    emphasis.append(node('rect',{x:x-30,y:dominatedY-1,width:size+32,height:cell+2,rx:2,class:'dominance-box dominated'}));
+    for(let column=0;column<policies.length;column++){
+      const pairX=x+column*cell+1,delay=(.42+column*.19).toFixed(2)+'s';
+      emphasis.append(node('rect',{x:pairX,y:dominantY+1,width:cell-2,height:cell-2,rx:2,class:'dominance-pair dominant',style:'--pair-delay:'+delay}));
+      emphasis.append(node('rect',{x:pairX,y:dominatedY+1,width:cell-2,height:cell-2,rx:2,class:'dominance-pair dominated',style:'--pair-delay:'+delay}));
+    }
+    const sourceX=x+size+2,sourceY=dominantY+cell/2,targetX=sourceX,targetY=dominatedY+cell/2,arcX=sourceX+24;
+    emphasis.append(node('path',{d:'M'+sourceX+' '+sourceY+' C'+arcX+' '+sourceY+' '+arcX+' '+targetY+' '+targetX+' '+targetY,class:'dominance-arrow'}));
+    emphasis.append(node('path',{d:'M'+x+' '+(dominatedY+cell/2)+' H'+(x+size),class:'dominated-strike'}));
+    emphasis.append(node('path',{d:'M'+(x+dominated*cell+cell/2)+' '+y+' V'+(y+size),class:'dominated-strike'}));
+    overlay.append(emphasis);
+    // The cards are sized to the longest copy line plus balanced side padding;
+    // the earlier 480-unit width left a distracting empty block on the right.
+    const stepX=layout.mainX+layout.cardW+18,definitionY=layout.heatY+22,glassW=410,modificationY=definitionY+158;
+    const definitionCard=node('g',{class:'prune-definition-card'});
+    definitionCard.append(node('rect',{x:stepX,y:definitionY,width:glassW,height:142,rx:17,fill:'#e8f0f1','fill-opacity':'.62',stroke:'#b9d2d1','stroke-width':'1.5',filter:'drop-shadow(0 10px 22px #273b3548)'}));
+    definitionCard.append(node('path',{d:'M'+(stepX+17)+' '+(definitionY+2)+' H'+(stepX+glassW-17),stroke:'#ffffff','stroke-opacity':'.96','stroke-width':'2.5','stroke-linecap':'round'}));
+    const noteParts=[{text:'N'},{text:'o'},{text:'t'},{text:'a'},{text:'t'},{text:'i'},{text:'o'},{text:'n'},{text:':'},{text:' '},{text:'π'},{text:'a',sub:true},{text:' '},{text:'≺'},{text:' '},{text:'π'},{text:'b',sub:true}];
+    const note=node('text',{x:stepX+glassW/2,y:definitionY+119,class:'prune-notation','text-anchor':'middle'});
+    noteParts.forEach((part,index)=>{const attrs={class:'prune-note-char','style':'--char-delay:'+((2.35+index*.036).toFixed(3))+'s'};if(part.sub){attrs['baseline-shift']='sub';attrs['font-size']='.72em';}note.append(node('tspan',attrs,part.text));});
+    const stepCard=node('g',{class:'prune-step-card'});
+    stepCard.append(node('rect',{x:stepX,y:modificationY,width:glassW,height:94,rx:17,fill:'#edf5f2','fill-opacity':'.72',stroke:'#d2e4dc','stroke-width':'1.5',filter:'drop-shadow(0 10px 22px #273b3548)'}));
+    stepCard.append(node('path',{d:'M'+(stepX+17)+' '+(modificationY+2)+' H'+(stepX+glassW-17),stroke:'#ffffff','stroke-opacity':'.96','stroke-width':'2.5','stroke-linecap':'round'}));
+    const condition=node('g',{class:'prune-condition-copy'});
+    animatedRichText(condition,stepX+22,definitionY+38,[{text:'If '},{pi:'a'},{text:"'s "},{text:'payoff '},{text:'is '},{text:'higher '},{text:'than '},{pi:'b'},{text:"'s "},{text:'in '},{text:'every '},{text:'game,'}],'prune-copy',.08,.024,'start');
+    animatedRichText(condition,stepX+22,definitionY+65,[{pi:'a'},{text:' strictly '},{text:'dominates '},{pi:'b'},{text:'.'}],'prune-copy',1.48,.024,'start');
+    const stepCopy=node('g',{class:'prune-step-copy'});
+    animatedRichText(stepCopy,stepX+22,modificationY+37,[{text:'Modification '},{text:'1'}],'prune-title',2.76,.025,'start');
+    animatedRichText(stepCopy,stepX+22,modificationY+69,[{text:'Prune '},{text:'strictly '},{text:'dominated '},{text:'policies'}],'prune-copy',3.12,.020,'start');
+    definitionCard.append(condition,note);
+    stepCard.append(stepCopy);
+    overlay.append(definitionCard,stepCard);
+    // Keep the relation note inside the heatmap frame, immediately to the
+    // right of the red dominance arc rather than floating outside the card.
+    const conclusion=node('g',{class:'prune-conclusion'}),labelX=layout.mainX+layout.cardW-58,labelY=(sourceY+targetY)/2;
+    // The relation appears only after the definition and centered notation
+    // have finished their character-by-character reveal.
+    animatedCharacters(conclusion,labelX,labelY,'M3 ≺ C1','dominance-label',3.18,.045,'middle');
+    overlay.append(conclusion);
+    content.append(overlay);
+    // Put the heatmap notation above the temporary emphasis strokes as well,
+    // so neither policy labels nor the payoff scale can be visually crossed out.
+    const notation=node('g',{class:'prune-notation-layer'});
+    content.querySelectorAll('.heat-policy-label,[data-heat-legend-title],[data-heat-legend-high],[data-heat-legend-low]').forEach(label=>notation.append(label));
+    content.append(notation);
+  }
+  function clearPruneTimers(){
+    if(pruneCompactTimer!==null)clearTimeout(pruneCompactTimer);
+    if(pruneFinishTimer!==null)clearTimeout(pruneFinishTimer);
+    pruneCompactTimer=pruneFinishTimer=null;pruneRevision++;
+  }
+  function setPrunedGeometry(animate){
+    const content=mainHeat.querySelector(':scope > .round-content');if(!content)return;
+    const all=policiesForRound(4).combined,dominated=all.findIndex(([kind,index])=>kind==='C'&&index===1),cell=+content.querySelector('.heat-cell')?.getAttribute('width');
+    if(dominated<0||!cell)return;
+    const revision=pruneRevision;
+    const move=(element,dx,dy,removed)=>{
+      element.classList.remove('compact-moving');element.style.removeProperty('transition');
+      element.style.animation='none';
+      if(removed){
+        element.style.opacity='0';element.style.visibility='hidden';
+        if(animate){element.style.transition='opacity .42s ease, transform .42s ease';element.style.transform='scale(.72)';}
+        return;
+      }
+      element.style.opacity='1';element.style.visibility='';
+      if(animate){
+        element.classList.add('compact-moving');element.style.transform='translate(0px, 0px)';
+        void element.getBBox();requestAnimationFrame(()=>{if(revision===pruneRevision&&element.isConnected)element.style.transform='translate('+dx+'px, '+dy+'px)';});
+      } else {
+        element.style.transition='none';element.style.transform='translate('+dx+'px, '+dy+'px)';
+      }
+    };
+    content.querySelectorAll('.heat-cell').forEach(element=>{
+      const row=+element.dataset.row,column=+element.dataset.col,removed=row===dominated||column===dominated;
+      move(element,column>dominated?-cell:0,row>dominated?-cell:0,removed);
+    });
+    content.querySelectorAll('.heat-policy-label').forEach(element=>{
+      const row=element.hasAttribute('data-row-policy')?+element.dataset.rowPolicy:null,column=element.hasAttribute('data-col-policy')?+element.dataset.colPolicy:null;
+      const removed=row===dominated||column===dominated;
+      move(element,column!==null&&column>dominated?-cell:0,row!==null&&row>dominated?-cell:0,removed);
+    });
+  }
+  function finishPruneVisual(animate){
+    clearPruneTimers();setPrunedGeometry(animate);
+    if(animate){
+      const revision=pruneRevision;
+      pruneFinishTimer=setTimeout(()=>{if(revision!==pruneRevision)return;pruneFinishTimer=null;mainHeat.classList.remove('pruning');mainHeat.classList.add('pruned');},620);
+    } else {mainHeat.classList.remove('pruning');mainHeat.classList.add('pruned');}
+  }
+  function resetPruneVisual(){
+    clearPruneTimers();mainHeat.classList.remove('pruning','pruned');
+    const content=mainHeat.querySelector(':scope > .round-content');if(!content)return;
+    content.querySelector('.prune-effects')?.remove();
+    content.querySelectorAll('.pruned-cell,.pruned-policy-label').forEach(element=>element.classList.remove('pruned-cell','pruned-policy-label'));
+    content.querySelectorAll('.heat-cell,.heat-policy-label').forEach(element=>{
+      element.classList.remove('compact-moving');element.style.removeProperty('transform');element.style.removeProperty('transition');element.style.removeProperty('animation');element.style.removeProperty('opacity');element.style.removeProperty('visibility');
+    });
+  }
+  function updateMainFloor(round,floored,animate=true){
+    const body=$('mainSampleBody');if(!body||round!==4)return;
+    const info=mainPopulation(round,true),raw=payoffProbabilities(info.matrix,true),probabilities=floored?applyProbabilityFloor(raw,probabilityFloor):raw;
+    const targetState=floored?'floored':'raw';
+    if(floored&&body.dataset.floorState==='animating')return;
+    if(body.dataset.floorState===targetState){mainSample.classList.toggle('floor-applied',floored);return;}
+    const applyValues=()=>{
+      body.querySelectorAll('.sample-bar').forEach(bar=>{const p=probabilities[+bar.dataset.policyIndex],height=Math.max(0,Math.min(62,p*145));bar.setAttribute('y',layout.sampleY+88-height);bar.setAttribute('height',height);bar.dataset.probability=p;});
+      const title=body.querySelector('.label');if(title)title.textContent=floored?'Balanced sample · FXP*':'Sample from σ M+C';
+      body.dataset.floorState=targetState;
+    };
+    if(!floored){
+      if(floorTransitionTimer!==null){clearTimeout(floorTransitionTimer);floorTransitionTimer=null;}
+      if(floorAnimationFrame!==null){cancelAnimationFrame(floorAnimationFrame);floorAnimationFrame=null;}
+      floorFrameToken++;applyValues();mainSample.classList.remove('floor-applied');return;
+    }
+    const token=++floorFrameToken;
+    body.dataset.floorState='animating';
+    mainSample.classList.add('floor-applied');
+    if(!animate){applyValues();return;}
+    // Let the raw histogram remain visible while the floor guide draws. The
+    // second histogram is then reached through the SVG y/height transitions,
+    // making this a continuous morph rather than a one-frame replacement.
+    floorTransitionTimer=setTimeout(()=>{
+      floorTransitionTimer=null;
+      if(token!==floorFrameToken||!body.isConnected||$('mainSampleBody')!==body)return;
+      const bars=[...body.querySelectorAll('.sample-bar')],start=bars.map(bar=>({y:+bar.getAttribute('y'),height:+bar.getAttribute('height')})),end=bars.map(bar=>{const p=probabilities[+bar.dataset.policyIndex],height=Math.max(0,Math.min(62,p*145));return {y:layout.sampleY+88-height,height};}),started=performance.now(),duration=900;
+      const animateBars=now=>{
+        if(token!==floorFrameToken||!body.isConnected||$('mainSampleBody')!==body){floorAnimationFrame=null;return;}
+        const rawProgress=Math.min(1,(now-started)/duration),progress=1-Math.pow(1-rawProgress,3);
+        bars.forEach((bar,index)=>{bar.setAttribute('y',start[index].y+(end[index].y-start[index].y)*progress);bar.setAttribute('height',start[index].height+(end[index].height-start[index].height)*progress);});
+        if(rawProgress<1){floorAnimationFrame=requestAnimationFrame(animateBars);return;}
+        floorAnimationFrame=null;
+        bars.forEach((bar,index)=>{bar.setAttribute('y',end[index].y);bar.setAttribute('height',end[index].height);bar.dataset.probability=probabilities[index];});
+        const title=body.querySelector('.label');if(title)title.textContent='Balanced sample · FXP*';
+        body.dataset.floorState=targetState;
+      };
+      floorAnimationFrame=requestAnimationFrame(animateBars);
+    },360);
+  }
+  function mainPopulation(round,pruned){
+    const all=policiesForRound(round).combined,indices=all.map((policy,index)=>pruned&&policy[0]==='C'&&policy[1]===1?-1:index).filter(index=>index>=0),policies=indices.map(index=>all[index]),full=rounds[round].mainMatrix;
+    return {policies,indices,matrix:indices.map(i=>indices.map(j=>full[i][j]))};
+  }
+  function beginPruneVisual(animate){
+    if(mainHeat.querySelector('.prune-effects'))return;
+    const all=policiesForRound(4).combined,content=mainHeat.querySelector(':scope > .round-content');
+    if(!content||+mainHeat.dataset.rows!==all.length)return;
+    renderPruneOverlay(mainHeat,all,rounds[4].mainMatrix);
+    if(animate){
+      clearPruneTimers();mainHeat.classList.remove('pruned');mainHeat.classList.add('pruning');
+      const revision=pruneRevision;
+      pruneCompactTimer=setTimeout(()=>{if(revision!==pruneRevision)return;pruneCompactTimer=null;setPrunedGeometry(true);pruneFinishTimer=setTimeout(()=>{if(revision!==pruneRevision)return;pruneFinishTimer=null;mainHeat.classList.remove('pruning');mainHeat.classList.add('pruned');},620);},4050);
+    } else finishPruneVisual(false);
+  }
+  function renderUpdateCard(parent,x,title,kind,index,fromScratch,opponentKind,opponentIndex) {
+    const cardGroup=node('g',{class:'update-card',id:'updateCard'+kind});parent.append(cardGroup);card(cardGroup,x,layout.updateY,layout.cardW,layout.updateH,title);
+    const y=layout.updateY;text(cardGroup,x+16,y+47,fromScratch?'trained from scratch':'warm-start from previous iteration','training-note','start');
+    const candidateX=x+layout.cardW-65,candidateTop=y+112-19,barX=candidateX-31;
+    const label=text(cardGroup,candidateX,y+80,'training','tiny');label.dataset.trainingLabel='true';
+    cardGroup.append(node('rect',{x:barX,y:candidateTop-7,width:62,height:5,rx:2.5,class:'train-track'}));
+    cardGroup.append(node('rect',{x:barX,y:candidateTop-7,width:0,height:5,rx:2.5,class:'train-fill training-fill','data-training-fill':'true'}));
+    // The sampled opponent is the compact end state of the sample block.
+    // There is deliberately no free-floating connector or animated dot here.
+    opponentToken(cardGroup,'opponent'+kind,x+100,y+112,opponentKind,opponentIndex).classList.add('update-opponent');
+    // A compact, balanced matchup connector keeps both policies on one clear centerline.
+    const opponentRight=x+100+46, candidateLeft=candidateX-31,matchCenter=(opponentRight+candidateLeft)/2,matchHalf=32;
+    cardGroup.append(node('path',{d:'M'+(matchCenter-matchHalf)+' '+(y+112)+' H'+(matchCenter+matchHalf),class:'matchup-flow'}));
+    text(cardGroup,matchCenter,y+106,'VS','matchup-label');
+    policyToken(cardGroup,'candidate'+kind,kind,index,candidateX,y+112,62,38,'token-new');
+  }
+  function renderUpdates(round) {updates.replaceChildren();const content=node('g',{class:'round-content'});updates.append(content);renderUpdateCard(content,layout.mainX,'Main policy update','M',round,false,null,null);renderUpdateCard(content,layout.counterX,'Counter policy update','C',round,true,null,null);}
+  function renderMorph() {
+    morphLayer.replaceChildren();
+    const active=updates.classList.contains('morphing');
+    [['M',layout.mainX],['C',layout.counterX]].forEach(([kind,x])=>{
+      const source=$(kind==='M'?'mainSampleBody':'counterSampleBody');
+      if (!source) return;
+      const clone=source.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.classList.add('sample-morph-item');
+      clone.style.setProperty('--morph-x',(x+100-(x+layout.cardW/2))+'px');
+      clone.style.setProperty('--morph-y',(layout.updateY+112-(layout.sampleY+layout.sampleH/2))+'px');
+      clone.classList.toggle('active',active);
+      morphLayer.append(clone);
+    });
+  }
+  function renderReturns(round) {
+    const route=x=>{
+      const poolX=x===layout.mainX?layout.mainX:layout.counterX;
+      const start=x+layout.cardW-65+31;
+      const targetX=poolX+48+(round-1)*49;
+      const targetRight=targetX+43;
+      const targetY=layout.poolY+61;
+      const policyCenterY=layout.updateY+112;
+      const exitX=start+18;
+      // Keep the return route outside the update card, then fold back into the pool.
+      const routeX=x+layout.cardW+44;
+      return 'M'+start+' '+policyCenterY
+        +' H'+exitX+' H'+routeX+' V'+targetY+' H'+targetRight;
+    };
+    const draw=(g,x)=>{g.replaceChildren();const content=node('g',{class:'round-content'});g.append(content);arrow(content,route(x),'return-flow');};
+    draw(mainReturn,layout.mainX);draw(counterReturn,layout.counterX);
+  }
+  function roundVisual(round) {
+    const p=policiesForRound(round),d=rounds[round],counterMatrix=counterMatrixFor(d.mainMatrix,round),mainProb=payoffProbabilities(d.mainMatrix,true),counterProb=counterOpponentProbabilities(counterMatrix);
+    delete mainSample.dataset.fxpPolicies;
+    mainHeat.classList.remove('pruning','pruned');
+    renderHeatmap(mainHeat,'Tournament win-rate as payoff metric',layout.mainX,p.combined,p.combined,d.mainMatrix,6);
+    renderSolver(mainSolver,layout.mainX+layout.cardW/2,'σ M+C');
+    renderDistribution(mainSample,layout.mainX,p.combined,mainProb,'Sample from σ M+C');
+    mainSample.classList.remove('floor-applied');
+    renderHeatmap(counterHeat,'Tournament win-rate as payoff metric',layout.counterX,p.main,p.counter,counterMatrix,3);
+    renderSolver(counterSolver,layout.counterX+layout.cardW/2,'σ M');renderDistribution(counterSample,layout.counterX,p.main,counterProb,'Sample from σ M');renderUpdates(round);renderMorph();renderReturns(round);
+  }
+  function applyFXPState(round,phase){
+    const pruning=round===4&&phase==='mainPrune',pruned=round===4&&phaseIndex(4,'mainSolver')>=0&&current>=phaseIndex(4,'mainSolver'),floored=round===4&&phaseIndex(4,'mainFloor')>=0&&current>=phaseIndex(4,'mainFloor');
+    if(round!==4){if(mainHeat.querySelector('.prune-effects'))resetPruneVisual();else mainHeat.classList.remove('pruning','pruned');return;}
+    const hasPrune=!!mainHeat.querySelector('.prune-effects');
+    if((pruning&&mainHeat.classList.contains('pruned'))||(!pruning&&!pruned&&hasPrune)){
+      resetPruneVisual();
+      if(!pruning){
+        renderSolver(mainSolver,layout.mainX+layout.cardW/2,'σ M+C');
+        renderDistribution(mainSample,layout.mainX,policies,payoffProbabilities(rounds[4].mainMatrix,true),'Sample from σ M+C');
+        mainSample.classList.remove('floor-applied');delete mainSample.dataset.fxpPolicies;renderMorph();
+      }
+    }
+    if(pruning&&!mainHeat.querySelector('.prune-effects'))beginPruneVisual(true);
+    if(pruned&&!mainHeat.querySelector('.prune-effects'))beginPruneVisual(false);
+    if(pruned&&mainHeat.classList.contains('pruning'))finishPruneVisual(false);
+    if(pruning)mainHeat.classList.add('pruning');
+    if(pruned){
+      if(mainSample.dataset.fxpPolicies!=='pruned'){
+        const reduced=mainPopulation(round,true),raw=payoffProbabilities(reduced.matrix,true);
+        renderSolver(mainSolver,layout.mainX+layout.cardW/2,'σ M+C · FXP*');
+        renderDistribution(mainSample,layout.mainX,reduced.policies,raw,'Sample from σ M+C',probabilityFloor);
+        mainSample.dataset.fxpPolicies='pruned';
+      }
+      updateMainFloor(round,floored);renderMorph();
+    }
+  }
+  pools.main.push(1);pools.counter.push(1);renderPools();renderGuides();$('layer').append(jointGuide);$('layer').append(counterGuide);
+
+  const addStep=(id,title,duration,round,phase)=>{steps.push({id,title,duration,round,phase});};
+  addStep('pools','Policy pools · M1 / C1',760,1,'pools');
+  [2,3,4].forEach(round=>{
+    addStep('r'+round+'Simulation','Round '+round+' · game simulation',950,round,'simulation');
+    addStep('r'+round+'MainHeatmap','Round '+round+' · main tournament',650,round,'mainHeatmap');
+    if(round===4)addStep('r4Prune','FXP* · prune C1 dominated by M3',5200,round,'mainPrune');
+    addStep('r'+round+'MainSolver','Round '+round+' · main meta solver',470,round,'mainSolver');
+    addStep('r'+round+'MainSample','Round '+round+' · main sampling',650,round,'mainSample');
+    if(round===4)addStep('r4Floor','FXP* · apply probability floor',2100,round,'mainFloor');
+    addStep('r'+round+'CounterSimulation','Round '+round+' · counter game simulation',850,round,'counterSimulation');
+    addStep('r'+round+'CounterHeatmap','Round '+round+' · counter tournament',650,round,'counterHeatmap');
+    addStep('r'+round+'CounterSolver','Round '+round+' · counter meta solver',470,round,'counterSolver');
+    addStep('r'+round+'CounterSample','Round '+round+' · counter sampling',650,round,'counterSample');
+    addStep('r'+round+'Updates','Round '+round+' · train M'+round+' / C'+round,2350,round,'updates');
+    addStep('r'+round+'Return','Round '+round+' · add M'+round+' / C'+round+' to pools',1050,round,'return');pools.main.push(round);pools.counter.push(round);
+  });
+  addStep('complete','Pools complete · M1–M4 / C1–C4',650,4,'complete');
+  $('timeline').max=steps.length-1;
+  let current=0,elapsed=0,playing=false,speed=1,frame=null,lastTime=null,activeRound=1,booting=true;
+  let roundTransitionTimer=null,roundTransitionToken=0;
+  const phaseIndex=(round,phase)=>steps.findIndex(s=>s.round===round&&s.phase===phase);
+  const show=(id,on)=>$(id)?.classList.toggle('visible',on);
+  function renderPoolState(round,settled,arriveRound) {pools.main.length=0;pools.counter.length=0;const through=Math.max(1,settled?round:round-1);for(let i=1;i<=through;i++){pools.main.push(i);pools.counter.push(i);}poolLayer.dataset.incomingMain=arriveRound||'';poolLayer.dataset.incomingCounter=arriveRound||'';renderPools();}
+  function cancelRoundTransition() {
+    if (roundTransitionTimer !== null) clearTimeout(roundTransitionTimer);
+    roundTransitionTimer=null;
+    roundTransitionToken++;
+    document.querySelectorAll('.round-content.changing').forEach(e=>e.classList.remove('changing'));
+  }
+  function setRound(round) {
+    cancelRoundTransition();
+    if (round===activeRound) return;
+    if (booting) { roundVisual(round); activeRound=round; return; }
+    document.querySelectorAll('.round-content').forEach(e=>e.classList.add('changing'));
+    const token=roundTransitionToken;
+    roundTransitionTimer=setTimeout(()=>{
+      roundTransitionTimer=null;
+      if (token!==roundTransitionToken) return;
+      roundVisual(round);
+      activeRound=round;
+      requestAnimationFrame(()=>{
+        if (token!==roundTransitionToken) return;
+        document.querySelectorAll('.round-content').forEach(e=>e.classList.remove('changing'));
+        render();
+      });
+    },160);
+  }
+  function render() {
+    const step=steps[current],round=step.round||1,phase=step.phase;setRound(round);renderPoolState(round,phase==='complete'||phase==='return'&&current>=phaseIndex(round,'return'),phase==='return'?round:0);show('poolLayer',true);poolLayer.classList.toggle('intro',phase==='pools');counterHeat.classList.toggle('annotation-wait',phase==='counterSimulation');
+    const joint=phase==='simulation',counter=phase==='counterSimulation',counterPhase=['counterSimulation','counterHeatmap','counterSolver','counterSample','updates','return','complete'].includes(phase);show('mainTournament',phase!=='pools');show('mainSolver',['mainSolver','mainSample','mainFloor','counterSimulation','counterHeatmap','counterSolver','counterSample','updates','return','complete'].includes(phase));show('mainDistribution',['mainSample','mainFloor','counterSimulation','counterHeatmap','counterSolver','counterSample','updates'].includes(phase));show('counterTournament',['counterSimulation','counterHeatmap','counterSolver','counterSample','updates','return','complete'].includes(phase));show('counterSolver',['counterSolver','counterSample','updates','return','complete'].includes(phase));show('counterDistribution',['counterSample','updates'].includes(phase));show('updates',['updates','return','complete'].includes(phase));show('mainReturn',['return','complete'].includes(phase));show('counterReturn',['return','complete'].includes(phase));mainSample.classList.toggle('counter-phase',counterPhase);mainHeat.classList.toggle('counter-phase',counterPhase);document.querySelectorAll('.distribution-layer').forEach(layer=>layer.classList.toggle('morphing',phase==='updates'));morphLayer.classList.toggle('visible',phase==='updates');morphLayer.querySelectorAll('.sample-morph-item').forEach(item=>item.classList.toggle('active',phase==='updates'));updates.classList.toggle('morphing',phase==='updates');applyFXPState(round,phase);
+    [$('jointGuide'),$('counterSimulation')].forEach(g=>{if(!g)return;const on=g===(joint?$('jointGuide'):counter?$('counterSimulation'):null),was=g.classList.contains('visible');g.classList.toggle('visible',on);g.classList.toggle('faded',!on);const frameEl=g.querySelector('.selection');if(on&&!was){frameEl.classList.remove('selection-flash');void frameEl.getBBox();frameEl.classList.add('selection-flash');}if(!on)frameEl.classList.remove('selection-flash');});
+    updates.classList.toggle('settled',phase==='return'||phase==='complete');document.querySelectorAll('[data-training-fill]').forEach(fill=>{fill.classList.toggle('active',phase==='updates');fill.classList.toggle('complete',phase==='return'||phase==='complete');});document.querySelectorAll('[data-training-label]').forEach(label=>{label.textContent=phase==='updates'?'training':phase==='return'||phase==='complete'?'trained':'';});document.querySelectorAll('.flow-dot').forEach(dot=>dot.classList.toggle('active',phase==='updates'));$('stage').classList.toggle('settled',phase==='complete');$('timeline').value=current;$('timeline').setAttribute('aria-valuetext',(current-minPlaybackIndex+1)+' / '+(maxPlaybackIndex-minPlaybackIndex+1)+': '+step.title);$('stepCount').textContent=(current-minPlaybackIndex+1)+' / '+(maxPlaybackIndex-minPlaybackIndex+1);$('liveRegion').textContent=step.title;controls();
+  }
+  function controls(){$('prevBtn').disabled=current===minPlaybackIndex;$('nextBtn').disabled=current===maxPlaybackIndex;$('playIcon').setAttribute('d',playing?'M7 4 V16 M13 4 V16':'M6 4 L15 10 L6 16 Z');$('playBtn').setAttribute('aria-label',playing?'Pause':current===maxPlaybackIndex?'Replay':'Play');}
+  function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;lastTime=null;cancelRoundTransition();}
+  let playbackMode='',maxPlaybackIndex=steps.length-1,minPlaybackIndex=0;
+  function tick(time){frame=null;if(!playing)return;if(lastTime===null)lastTime=time;elapsed+=Math.min(100,time-lastTime)*speed;lastTime=time;if(elapsed>=steps[current].duration){if(current<maxPlaybackIndex){current++;elapsed=0;render();}else if(playbackMode){current=minPlaybackIndex;elapsed=0;render();}else{playing=false;lastTime=null;controls();return;}}frame=requestAnimationFrame(tick);}
+  function seek(index){stop();playing=false;current=Math.max(minPlaybackIndex,Math.min(maxPlaybackIndex,Number.isFinite(index)?index:minPlaybackIndex));elapsed=0;render();}
+  $('prevBtn').onclick=()=>seek(current-1);$('nextBtn').onclick=()=>seek(current+1);$('resetBtn').onclick=()=>seek(minPlaybackIndex);$('timeline').oninput=()=>seek(+$('timeline').value);$('playBtn').onclick=()=>{if(playing){playing=false;stop();}else{if(current===maxPlaybackIndex)current=minPlaybackIndex;elapsed=0;playing=true;lastTime=null;render();frame=requestAnimationFrame(tick);}controls();};document.querySelectorAll('.speed').forEach(button=>button.onclick=()=>{speed=+button.dataset.speed;document.querySelectorAll('.speed').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));});
+  const params=new URLSearchParams(location.search),requested=params.get('step'),mode=params.get('mode');playbackMode=mode||'';let index=steps.findIndex(step=>step.id===requested);if(mode==='fxp'){index=0;maxPlaybackIndex=19;}if(mode==='ours'){index=20;minPlaybackIndex=20;}$('timeline').min=minPlaybackIndex;$('timeline').max=maxPlaybackIndex;$('timeline').setAttribute('aria-label',mode==='fxp'?'FXP animation group':mode==='ours'?'Our modification animation group':'Animation group');seek(index>=0?index:Number.isInteger(+requested)?+requested:0);booting=false;if(mode){playing=true;lastTime=null;frame=requestAnimationFrame(tick);}
+  const fxpStarPopulation=mainPopulation(4,true),fxpStarRaw=payoffProbabilities(fxpStarPopulation.matrix,true),fxpStarBalanced=applyProbabilityFloor(fxpStarRaw,probabilityFloor),fxpStarFull=rounds[4].mainMatrix;
+
+  const reportEmbedSize=()=>{if(window.parent!==window)window.parent.postMessage({type:'web-ver-fxp-size',height:Math.ceil(document.querySelector('.page').getBoundingClientRect().height)},'*');};
+  new ResizeObserver(reportEmbedSize).observe(document.querySelector('.page'));
+  reportEmbedSize();
+  window.fxpModel=Object.freeze({main:{policies:[['M',1],['C',1],['M',2],['C',2]],matrix:rounds[3].mainMatrix,probabilities:payoffProbabilities(rounds[3].mainMatrix,true),source:'meta-solver_M(U_M+C)'},counter:{policies:[['M',1],['M',2]],matrix:counterMatrixFor(rounds[3].mainMatrix,3),probabilities:counterOpponentProbabilities(counterMatrixFor(rounds[3].mainMatrix,3)),source:'meta-solver_C(U_MxC)'},fxpStar:{policies:fxpStarPopulation.policies,matrix:fxpStarPopulation.matrix,rawProbabilities:fxpStarRaw,balancedProbabilities:fxpStarBalanced,floor:probabilityFloor,dominated:{policy:['C',1],by:['M',3],strictlyDominates:fxpStarFull[4].every((value,column)=>value>fxpStarFull[1][column])}},visual:{rounds,initial:{main:[['M',1]],counter:[['C',1]]}},steps});
+})();
+</script>
+<script>
+(() => {
+  const page = document.querySelector('.page');
+  const controls = document.querySelector('.frame-controls');
+  document.querySelector('.progress-panel').prepend(controls);
+  let hostFrame;
+  try {
+    if (!/\/(?:index\.html|balanced_population\.html)?$/.test(window.parent.location.pathname)) return;
+    hostFrame = window.frameElement;
+  } catch { return; }
+  const host = hostFrame?.closest('.frame-wrap');
+  if (!host) return;
+  document.documentElement.classList.add('is-readable-embed');
+  const hostDocument = host.ownerDocument;
+  host.setAttribute('data-readable-animation', '');
+  if (!hostDocument.getElementById('readable-animation-embeds')) {
+    const style = hostDocument.createElement('style');
+    style.id = 'readable-animation-embeds';
+    style.textContent = `
+      .frame-wrap[data-readable-animation] { padding:0; opacity:1; background:transparent; border:1px solid rgba(218,239,230,.35); border-radius:13px; transform-origin:center; transition:transform .32s cubic-bezier(.2,.75,.25,1),box-shadow .32s ease,border-color .32s ease; box-shadow:0 8px 24px rgba(0,0,0,.16); }
+      .frame-wrap[data-readable-animation] iframe { display:block; width:100%; border-radius:12px; }
+      .frame-wrap[data-readable-animation]::after { border-radius:inherit; }
+      .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { z-index:5; border-color:rgba(224,255,238,.95); box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 26px rgba(195,244,215,.28),0 0 64px rgba(118,215,208,.2),0 18px 42px rgba(0,0,0,.3); }
+      .selfplay-grid[data-readable-selfplay] { grid-template-columns:minmax(0,2.5fr) minmax(240px,1fr); gap:18px; }
+      .selfplay-grid[data-readable-selfplay] > .frame-wrap { padding:0; }
+      .selfplay-grid[data-readable-selfplay] .evidence { height:auto; min-height:0; align-self:stretch; padding:8px; }
+      .selfplay-grid[data-readable-selfplay] .evidence img { width:100%; max-height:330px; margin:12px auto 8px; }
+      @media (hover:hover) and (pointer:fine) and (min-width:801px) { .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { transform:translateY(-3px) scale(1.025); } }
+      @media (max-width:800px) { .selfplay-grid[data-readable-selfplay] { grid-template-columns:minmax(0,1fr); } .selfplay-grid[data-readable-selfplay] .evidence img { width:min(100%,360px); } }
+      @media (prefers-reduced-motion:reduce) { .frame-wrap[data-readable-animation] { transition:none; } .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { transform:none; } }
+    `;
+    hostDocument.head.append(style);
+  }
+  if (hostFrame.id === 'spFrame') host.closest('.selfplay-grid')?.setAttribute('data-readable-selfplay', '');
+  const events = new AbortController();
+  const syncSpotlight = () => document.documentElement.classList.toggle('is-spotlit', host.matches(':hover,:focus-within'));
+  ['pointerenter', 'pointerleave', 'focusin', 'focusout'].forEach(event => host.addEventListener(event, syncSpotlight, { signal:events.signal }));
+  syncSpotlight();
+  const fitFrame = () => {
+    const height = Math.ceil(page.getBoundingClientRect().height);
+    if (height > 0 && hostFrame.style.height !== height + 'px') hostFrame.style.height = height + 'px';
+  };
+  const observer = new ResizeObserver(fitFrame);
+  observer.observe(page);
+  fitFrame();
+  window.addEventListener('pagehide', () => { events.abort(); observer.disconnect(); }, { once:true });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1861 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self Play training cycle</title>
+  <style>
+    :root {
+      --ink:#000;
+      --muted:#000;
+      --paper:#fbfcff;
+      --line:#d8e0ec;
+      --navy:#1b355a;
+      --blue:#8aa6c8;
+      --blue-soft:#e2eaf3;
+      --blue-card:#b7c9eb;
+      --green:#22a979;
+      --green-soft:#d9f3e9;
+      --red:#e27f83;
+      --red-soft:#f7dfe1;
+      --gold:#e9b84d;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:320px; color:#e7eee9; background:transparent; font-family:"Cambria Math","Times New Roman",serif; }
+    button { font:inherit; cursor:pointer; }
+    button:focus-visible, input:focus-visible { outline:3px solid #83b6df; outline-offset:2px; }
+    .page { width:min(1540px,100%); margin:0 auto; padding:18px 22px 30px; }
+    .recording-frame { position:relative; width:100%; aspect-ratio:16 / 9; overflow:hidden; background:transparent; border:1px solid #526866; box-shadow:none; }
+    .frame-header, .progress-panel { display:none !important; }
+    #stage { display:block; width:100%; height:100%; }
+    #stage text { fill:#e5eeea; font-family:"Cambria Math","Times New Roman",serif; }
+    #stage .muted { fill:#bdcbc5; }
+    #stage .tiny { font-size:15px; }
+    #stage .small { font-size:16px; }
+    #stage .label { font-size:18px; font-weight:750; letter-spacing:.02em; }
+    #stage .title { font-size:44px; font-weight:800; }
+    #stage .section-label { font-size:20px; font-weight:760; }
+    #stage .math { font-family:"Cambria Math","Times New Roman",serif; font-style:italic; }
+    #stage .panel { fill:rgba(17,28,30,.78); stroke:#59706c; stroke-width:1.4; }
+    #stage .dashed-panel { fill:transparent; stroke:#9bbab2; stroke-width:3; stroke-dasharray:12 10; }
+    #stage .policy-card { fill:var(--blue-card); fill-opacity:.88; stroke:#49688e; stroke-width:2; transition:fill .25s ease; filter:url(#cardShadow); }
+    #stage #opponentCard { fill-opacity:.76; }
+    #stage .match-label { font-size:23px; font-weight:800; }
+    #stage .match-arrow { fill:none; stroke:#dce8e3; stroke-width:4.5; stroke-linecap:butt; stroke-linejoin:round; opacity:0; }
+    #stage .reveal-item { opacity:0; visibility:hidden; transform-box:fill-box; transform-origin:center; transform:translateY(8px); transition:opacity .34s ease, transform .34s ease, visibility .34s ease; }
+    #stage .reveal-item.shown { opacity:1; visibility:visible; transform:translateY(0); }
+    #stage .reveal-item.shown .match-arrow { opacity:1; }
+    #stage .copy-curve { fill:none; stroke:#6f8daa; stroke-width:4; stroke-linecap:round; stroke-dasharray:13 9; stroke-dashoffset:360; opacity:0; marker-end:url(#arrowDark); }
+    #stage .copy-curve.visible { animation:copyCurveIn .42s cubic-bezier(.2,.8,.2,1) forwards; }
+    #stage .copy-token { opacity:0; visibility:hidden; pointer-events:none; }
+    #stage .copy-token.visible { opacity:1; visibility:visible; }
+    #stage .copy-label { fill:#000; font-size:21px; font-weight:700; opacity:0; visibility:hidden; }
+    #stage .copy-label.visible { opacity:1; visibility:visible; animation:fadeIn .22s ease-out forwards; }
+    #stage .progress-track { fill:rgba(160,185,177,.22); stroke:#9bbab2; stroke-width:1.4; }
+    #stage .progress-fill { fill:var(--blue); }
+    #stage .progress-glow { fill:none; stroke:#b4c6dc; stroke-width:4; opacity:.28; }
+    #stage .simulation-title { font-size:27px; font-weight:780; letter-spacing:.02em; }
+    #stage #practicePanel .section-label { font-size:27px; }
+    #stage .heat-cell { stroke:#fff; stroke-width:2; opacity:0; transform-box:fill-box; transform-origin:center; }
+    #stage .heat-cell.static { opacity:1; }
+    #stage .heat-cell.reveal { animation:heatCellIn .24s cubic-bezier(.2,.8,.2,1) var(--cell-delay, 0ms) both; }
+    #stage .heat-label { font-size:15px; font-weight:700; }
+    #stage .legend-title { font-size:17px; font-weight:700; }
+    #stage .legend-label { font-size:16px; }
+    #stage .row-highlight { fill:none; stroke:#193968; stroke-width:3; stroke-dasharray:9 7; opacity:0; }
+    #stage .practice-shell { fill:transparent; stroke:#9bbab2; stroke-width:3; stroke-dasharray:12 10; }
+    #stage #practicePanel .practice-shell { opacity:0; }
+    #stage #practicePanel.practice-ready .practice-shell { opacity:1; }
+    #stage #practicePanel.pbt-fade-out { opacity:0; transition:opacity .48s ease; }
+    #stage .practice-image { fill:#f8fbff; stroke:#dce4ef; stroke-width:1.3; }
+    #stage .leader { fill:none; stroke:#000; stroke-width:3; stroke-linecap:round; stroke-dasharray:2 9; stroke-dashoffset:360; opacity:0; }
+    #stage .cycle-note { font-size:18px; font-weight:760; fill:#000; opacity:0; }
+    #stage .spinner-target { fill:#fff; fill-opacity:.74; stroke:#000; stroke-width:3; pointer-events:none; }
+    #stage .spinner-video-frame { opacity:0; visibility:hidden; }
+    #stage .spinner-video-frame.visible { opacity:1; visibility:visible; }
+    #stage .spinner-video-shell { width:100%; height:100%; display:grid; place-items:center; }
+    #stage .spinner-geometry { width:100%; height:100%; border:0; display:block; }
+    #stage .visible { opacity:1; visibility:visible; }
+    #stage .hidden { opacity:0; visibility:hidden; }
+    #stage .practice-content.visible { animation:fadeIn .45s ease-out forwards; }
+    #stage .fade-in { animation:fadeIn .85s ease-out forwards; }
+    #stage .leader.visible { animation:drawLeader .55s linear forwards; }
+    #stage .spinner-target { opacity:0; visibility:hidden; }
+    #stage .spinner-target.visible { opacity:1; visibility:visible; }
+    #stage .cycle-note.visible { animation:fadeIn .45s ease-out forwards; }
+    #stage .row-highlight.flash { animation:rowFlash 1.15s ease-in-out 2; }
+    #stage .pbt-reveal { opacity:0; visibility:hidden; transform-box:fill-box; transform-origin:center; transform:translateY(10px); transition:opacity .5s ease, transform .5s cubic-bezier(.2,.8,.2,1), visibility .5s ease; }
+    #stage .pbt-reveal.visible { opacity:1; visibility:visible; transform:translateY(0); }
+    #stage .pbt-pool { fill:#fff; fill-opacity:.96; stroke:#213d69; stroke-width:3; stroke-dasharray:12 10; }
+    #stage .pbt-meta-box { fill:#f3d875; stroke:#987326; stroke-width:2.5; }
+    #stage .pbt-label { font-size:21px; font-weight:750; }
+    #stage .pbt-policy-label { font-size:18px; font-weight:700; }
+    #stage .pbt-arrow { fill:none; stroke:#000; stroke-width:3.5; stroke-linecap:round; stroke-dasharray:10 8; marker-end:url(#arrowDark); }
+    #stage .pbt-probability-bar { fill:#86a9c6; opacity:.92; transform-box:fill-box; transform-origin:center bottom; transform:scaleY(0); transition:transform .62s cubic-bezier(.2,.8,.2,1); }
+    #stage .pbt-probability-bar.shown { transform:scaleY(1); }
+    #stage .pbt-title { font-size:32px; font-weight:800; }
+    #stage .pbt-payoff-label { font-size:21px; font-weight:760; }
+    #stage #pbtMetaSolver .pbt-label { font-size:18px; }
+    #stage .fxp-counter-token { fill:#f5e6bf; stroke:#b89a57; stroke-width:1.6; }
+    #stage #heatmap { transition:transform .75s cubic-bezier(.2,.8,.2,1); }
+    #stage #heatmap.pbt-positioned { transform:translateX(-35px); }
+    #stage #heatmapCells { transform-box:fill-box; transform-origin:center; transition:transform 1.05s cubic-bezier(.2,.8,.2,1); }
+    #stage #heatmapCells.shrunk { transform:scale(.58); }
+    #stage .heat-label { transition:opacity .3s ease; }
+    #stage .heat-label.pbt-axis-source, #stage .heat-label.pbt-row-source { opacity:0; }
+    #stage #heatLegend { opacity:1; transition:opacity .3s ease; }
+    #stage #heatLegend.pbt-faded { opacity:0; }
+    #stage #matrixCaption { opacity:1; transition:opacity .3s ease; }
+    #stage #matrixCaption.pbt-faded { opacity:0; }
+    #stage .pbt-moving-label { opacity:0; transition:opacity .22s ease; }
+    #stage .pbt-moving-label.flying { opacity:1; }
+    #stage #pbtLayer.fxp-fade { opacity:0; transition:opacity .6s ease; }
+    #stage .fxp-reveal { opacity:0; visibility:hidden; transform:translateY(9px); transition:opacity .42s ease, transform .42s cubic-bezier(.2,.8,.2,1), visibility .42s ease; }
+    #stage .fxp-reveal.visible { opacity:1; visibility:visible; transform:translateY(0); }
+    #stage .fxp-reveal.fxp-lower-shift.visible { transform:translateY(24px); }
+    #stage .reveal-item.fxp-top-shift.shown { transform:translateY(24px); }
+    #stage .fxp-joint-frame { fill:none; stroke:#213d69; stroke-width:3; stroke-dasharray:12 10; opacity:0; transition:opacity .42s ease; }
+    #stage .fxp-joint-frame.visible { opacity:1; }
+    #stage .fxp-main-frame { fill:none; stroke:#213d69; stroke-width:3; stroke-dasharray:12 10; opacity:0; transition:opacity .42s ease; }
+    #stage .fxp-main-frame.visible { opacity:1; }
+    #stage .fxp-pool { fill:#fff; stroke:#cad6e3; stroke-width:2; }
+    #stage .fxp-pool-main { fill:#f6f9fd; stroke:#aebfd1; }
+    #stage .fxp-pool-counter { fill:#fffaf1; stroke:#d7bd91; }
+    #stage .fxp-pool-title { font-size:23px; font-weight:780; }
+    #stage .fxp-policy-side-label { font-size:22px; font-weight:780; }
+    #stage .fxp-title { font-size:29px; font-weight:800; }
+    #stage .fxp-sampling-label { font-size:20px; font-weight:760; opacity:0; transition:opacity .3s ease; }
+    #stage .fxp-sampling-label.visible { opacity:1; }
+    #stage .fxp-arrow-label { font-size:22px; font-weight:760; opacity:0; }
+    #stage .fxp-arrow-label.visible { opacity:1; animation:fadeIn .35s ease-out forwards; }
+    #stage .fxp-selfplay-arc { fill:none; stroke:#000; stroke-width:3.5; stroke-linecap:round; stroke-dasharray:11 8; stroke-dashoffset:260; opacity:0; }
+    #stage .fxp-selfplay-arc.visible { animation:fxpArcIn .55s ease-out forwards; }
+    #stage .fxp-selfplay-label { font-size:20px; font-weight:760; opacity:0; }
+    #stage .fxp-selfplay-label.visible { opacity:1; animation:fadeIn .35s ease-out forwards; }
+    #stage .fxp-mainplay-label { font-size:20px; font-weight:760; opacity:0; }
+    #stage .fxp-mainplay-label.visible { opacity:1; animation:fadeIn .35s ease-out forwards; }
+    #stage .fxp-lower-match-arrow { opacity:1; }
+    #stage .fxp-probability-bar { fill:#7fa9be; opacity:0; transform-box:fill-box; transform-origin:center bottom; transform:scaleY(0); }
+    #stage .fxp-probability-bar.shown { opacity:.94; transform:scaleY(1); transition:transform .46s cubic-bezier(.2,.8,.2,1), opacity .25s ease; }
+    #stage .fxp-probability-bar.final-pass { fill:#496b85; }
+    #stage #fxpMainPool, #stage #fxpCounterPool { transform-origin:center; }
+    #stage .fxp-token rect { stroke-width:2; rx:7; }
+    #stage .fxp-token-main rect { fill:#dfe8f3; stroke:#708ca9; }
+    #stage .fxp-token-counter rect { fill:#f5e6bf; stroke:#b89a57; }
+    #stage .fxp-token text { font-size:23px; font-weight:700; }
+    #stage .fxp-training-note { font-size:19px; font-weight:700; }
+    #stage .fxp-training-title { font-size:22px; font-weight:780; }
+    #stage .fxp-training-card { fill:#fff; stroke:#cfd8e2; stroke-width:2; }
+    #stage .fxp-counter-source { fill:#f5e6bf; stroke:#b89a57; stroke-width:2.5; transition:opacity .25s ease, transform .25s ease; transform-box:fill-box; transform-origin:center; }
+    #stage .fxp-counter-source.sent { opacity:0; transform:scale(.76); }
+    #stage .fxp-policy { opacity:0; transform-box:fill-box; transform-origin:center; transform:scale(.72); transition:opacity .3s ease, transform .3s cubic-bezier(.2,.8,.2,1); }
+    #stage .fxp-policy.visible { opacity:1; transform:scale(1); }
+    #stage .fxp-transfer-token { opacity:0; visibility:hidden; pointer-events:none; }
+    #stage .fxp-transfer-token.visible { opacity:1; visibility:visible; }
+    #stage .fxp-arrow { fill:none; stroke:#000; stroke-width:3.5; stroke-linecap:butt; stroke-linejoin:miter; stroke-dasharray:11 8; stroke-dashoffset:520; opacity:0; marker-end:url(#arrowDark); }
+    #stage .fxp-arrow.visible { animation:fxpArrowIn .55s ease-out forwards; }
+    #stage .ours-shell { fill:#fff; stroke:#aebfd1; stroke-width:2.5; }
+    #stage .ours-title { font-size:34px; font-weight:800; opacity:0; transform:translateY(10px); transition:opacity .5s ease, transform .5s ease; }
+    #stage .ours-section-title { font-size:25px; font-weight:800; }
+    #stage .ours-policy-card { stroke-width:2.5; filter:url(#cardShadow); }
+    #stage .ours-main-card { fill:#dce9f4; stroke:#66829e; }
+    #stage .ours-counter-card { fill:#f6e7b5; stroke:#a88027; }
+    #stage .ours-selfplay-arc { fill:none; stroke:#000; stroke-width:3.5; stroke-linecap:round; stroke-dasharray:10 8; }
+    #stage .ours-flow-label { font-size:22px; font-weight:760; }
+    #stage .ours-flow-prob { font-size:21px; font-weight:700; }
+    #stage .ours-vs-label { font-size:24px; font-weight:800; }
+    #stage .ours-double-arrow { fill:none; stroke:#000; stroke-width:4; stroke-linecap:butt; }
+    #stage .ours-flow-box { fill:#f7faff; stroke:#213d69; stroke-width:2.5; }
+    #stage .ours-flow-box-title { font-size:23px; font-weight:780; }
+    #stage .ours-flow-arrow { fill:none; stroke:#000; stroke-width:3.5; }
+    #stage .ours-meta-card { fill:#f3d875; stroke:#987326; stroke-width:2.5; }
+    #stage .ours-meta-label { font-size:23px; font-weight:800; }
+    #stage .ours-meta-star { font-size:23px; font-weight:800; }
+    #stage .ours-status-label { font-size:19px; font-weight:760; }
+    #stage .ours-pool { fill:#fff; stroke:#55708e; stroke-width:2.5; }
+    #stage .ours-pool-title { font-size:23px; font-weight:800; }
+    #stage .ours-pool-note { font-size:20px; font-weight:700; }
+    #stage .ours-token { opacity:0; transform-box:fill-box; transform-origin:center; transform:translateY(7px) scale(.92); transition:opacity .38s ease, transform .38s cubic-bezier(.2,.8,.2,1); }
+    #stage .ours-token.visible { opacity:1; transform:translateY(0) scale(1); }
+    #stage .ours-token rect { stroke-width:1.8; }
+    #stage .ours-token text { font-size:18px; font-weight:700; }
+    #stage .ours-analysis-shell { fill:#fff; stroke:#aebfd1; stroke-width:2.5; }
+    #stage .ours-analysis-title { font-size:27px; font-weight:800; }
+    #stage .ours-analysis-caption { font-size:20px; font-weight:760; }
+    #stage #oursFloorCaption { display:none; }
+    #stage #oursPruneCaption { display:none; }
+    #stage .ours-heat-cell { stroke:#fff; stroke-width:1.5; opacity:0; transform-box:fill-box; transform-origin:center; }
+    #stage .ours-heat-cell.reveal { animation:oursHeatCellIn .24s cubic-bezier(.2,.8,.2,1) var(--ours-cell-delay,0ms) both; }
+    #stage .ours-heat-cell.static { opacity:1; }
+    #stage .ours-heat-cell.dominance-m { stroke:#187a58; stroke-width:3.5; filter:url(#oursGlow); }
+    #stage .ours-heat-cell.dominance-c { stroke:#a43f42; stroke-width:3; }
+    #stage .ours-heat-cell.pruned { opacity:0; transform:scale(.4); transition:opacity .55s ease, transform .55s ease; }
+    #stage .ours-axis-label { font-size:18px; font-weight:760; transition:opacity .45s ease, transform .65s ease; }
+    #stage .ours-axis-label.pruned { opacity:0; }
+    #stage .ours-heatmap-grid, #stage .ours-heatmap-axes { transform-box:fill-box; transform-origin:top left; transition:transform .9s cubic-bezier(.2,.8,.2,1); }
+    #stage .ours-heatmap-grid.compact, #stage .ours-heatmap-axes.compact { transform:translate(18px,8px) scale(.82); }
+    #stage .ours-heat-legend-title { font-size:18px; font-weight:800; }
+    #stage .ours-heat-legend-label { font-size:18px; font-weight:760; }
+    #stage .ours-prune-frame { fill:none; stroke:#000; stroke-width:3; stroke-dasharray:11 8; opacity:0; transition:opacity .42s ease; }
+    #stage .ours-prune-frame.visible { opacity:1; }
+    #stage .ours-dominance-arrow { fill:none; stroke:#000; stroke-width:3.5; stroke-linecap:round; stroke-dasharray:11 8; stroke-dashoffset:360; opacity:0; }
+    #stage .ours-dominance-arrow.visible { opacity:1; animation:oursArrowIn .65s ease-out forwards; }
+    #stage .ours-dominance-label { font-size:22px; font-weight:800; opacity:0; transition:opacity .3s ease; }
+    #stage .ours-dominance-label.visible { opacity:1; }
+    #stage .ours-prune-strike { stroke:#000; stroke-width:5; stroke-linecap:round; stroke-dasharray:340; stroke-dashoffset:340; opacity:0; }
+    #stage .ours-prune-strike.visible { opacity:1; animation:oursStrikeIn .55s ease-out forwards; }
+    #stage .ours-floor-line { stroke:#000; stroke-width:3; stroke-dasharray:9 7; opacity:0; transition:opacity .35s ease; }
+    #stage .ours-floor-line.visible { opacity:1; }
+    #stage .ours-floor-value { font-size:20px; font-weight:800; opacity:0; transition:opacity .35s ease; }
+    #stage .ours-floor-value.visible { opacity:1; }
+    #stage .ours-balanced-label { font-size:23px; font-weight:800; opacity:0; transition:opacity .35s ease; }
+    #stage .ours-balanced-label.visible { opacity:1; }
+    #stage .ours-probability-bar { fill:#6f9fbe; stroke:#466e8c; stroke-width:1.5; transform-box:fill-box; transform-origin:center bottom; opacity:0; transition:height .95s cubic-bezier(.2,.8,.2,1), y .95s cubic-bezier(.2,.8,.2,1), opacity .35s ease, fill .55s ease; }
+    #stage .ours-probability-bar.visible { opacity:.95; }
+    #stage .ours-probability-bar.floor-target { fill:#3d7c94; }
+    #stage .ours-probability-label { font-size:18px; font-weight:760; opacity:0; transition:opacity .35s ease; }
+    #stage #oursLayer.floor-mode .ours-probability-label { opacity:1; }
+    #stage .ours-stage-fade { opacity:0; transform:translateY(10px); transition:opacity .5s ease, transform .5s ease; }
+    #stage .ours-stage-fade.visible { opacity:1; transform:translateY(0); }
+    #stage #oursLayer.ours-ready #oursTitle { opacity:1; transform:translateY(0); }
+    #stage #oursLayer.ours-ready #oursMainFlow,
+    #stage #oursLayer.ours-ready #oursCounterFlow,
+    #stage #oursLayer.ours-ready #oursPoolArea,
+    #stage #oursLayer.ours-ready #oursAnalysis { opacity:1; }
+    #stage #oursLayer.ours-ready #oursMainFlow,
+    #stage #oursLayer.ours-ready #oursCounterFlow,
+    #stage #oursLayer.ours-ready #oursPoolArea,
+    #stage #oursLayer.ours-ready #oursAnalysis { transform:translateY(0); }
+    #stage #oursMainFlow, #stage #oursCounterFlow, #stage #oursPoolArea, #stage #oursAnalysis { opacity:0; transform:translateY(10px); transition:opacity .5s ease, transform .5s ease; }
+    #stage #oursHeatmapPanel, #stage #oursFloorPanel { opacity:0; transform:translateY(14px); transition:opacity .5s ease, transform .5s ease; }
+    #stage #oursLayer.ours-ready #oursHeatmapPanel, #stage #oursLayer.ours-ready #oursFloorPanel { opacity:1; transform:translateY(0); }
+    #stage #oursDominanceMFrame, #stage #oursDominanceCFrame, #stage #oursDominanceArrow, #stage #oursDominanceLabel, #stage #oursPruneStrikeRow, #stage #oursPruneStrikeCol { pointer-events:none; }
+    #stage #oursLayer.floor-mode #oursMainPruneState { opacity:0; }
+    #stage #oursLayer.floor-mode #oursFloorPanel { transform:translateY(0); }
+    #stage .ours-hidden-cell { opacity:0; }
+    @keyframes oursHeatCellIn { from { opacity:0; transform:scale(.72); } to { opacity:1; transform:scale(1); } }
+    @keyframes oursArrowIn { from { stroke-dashoffset:360; opacity:0; } to { stroke-dashoffset:0; opacity:1; } }
+    @keyframes oursStrikeIn { from { stroke-dashoffset:340; opacity:0; } to { stroke-dashoffset:0; opacity:1; } }
+    @keyframes fxpArrowIn { from { stroke-dashoffset:520; opacity:0; } to { stroke-dashoffset:0; opacity:1; } }
+    @keyframes fxpArcIn { from { stroke-dashoffset:260; opacity:0; } to { stroke-dashoffset:0; opacity:1; } }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes drawLeader { from { stroke-dashoffset:360; opacity:0; } to { stroke-dashoffset:0; opacity:1; } }
+    @keyframes copyCurveIn { from { stroke-dashoffset:360; opacity:0; } to { stroke-dashoffset:0; opacity:1; } }
+    @keyframes videoFadeIn { from { opacity:1; } to { opacity:1; } }
+    @keyframes heatCellIn { from { opacity:0; transform:scale(.72); } to { opacity:1; transform:scale(1); } }
+    @keyframes rowFlash { 0%,100% { opacity:.15; } 18%,38%,58%,78% { opacity:1; } }
+    .frame-controls { position:absolute; z-index:4; top:18px; left:22px; display:flex; gap:7px; align-items:center; }
+    .icon-button { display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:7px; color:var(--ink); background:#fff; }
+    .icon-button:hover { background:#eef4ff; }
+    .icon-button:disabled { opacity:.35; cursor:default; }
+    #playBtn { color:#fff; background:var(--ink); border-color:var(--ink); }
+    .icon-button svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .speed-group { display:flex; gap:3px; margin-left:6px; padding-left:7px; border-left:1px solid var(--line); }
+    .speed { border:0; border-radius:4px; padding:5px 7px; color:var(--muted); background:transparent; font-size:12px; }
+    .speed[aria-pressed="true"] { color:#000; background:#e7eff9; }
+    .progress-panel { display:flex; align-items:center; gap:12px; min-height:50px; padding:12px 4px 0; }
+    .progress-panel label, #stepCount { color:var(--muted); font-size:12px; white-space:nowrap; }
+    #timeline { width:100%; accent-color:var(--blue); cursor:pointer; }
+    #stepCount { min-width:48px; text-align:right; }
+    .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+    @media (max-width:700px) {
+      .page { padding:0; }
+      .recording-frame { border-left:0; border-right:0; }
+      .frame-controls { top:10px; left:10px; gap:3px; }
+      .icon-button { width:27px; height:27px; }
+      .icon-button svg { width:13px; height:13px; }
+      .speed-group { display:none; }
+      .progress-panel { padding:10px 14px; }
+    }
+</style>
+<style>
+  /* Embedded dark presentation: keep the diagrams legible without opaque cards. */
+  #stage .panel,#stage .dashed-panel,#stage .practice-image,#stage .pbt-pool,#stage .fxp-pool,#stage .fxp-training-card,#stage .ours-shell,#stage .ours-pool,#stage .ours-analysis-shell,#stage .ours-flow-box { fill:rgba(15,25,27,.16) !important; }
+  #stage .policy-card,#stage .fxp-pool-main,#stage .fxp-pool-counter,#stage .fxp-counter-source,#stage .fxp-training-card,#stage .ours-main-card,#stage .ours-counter-card,#stage .ours-meta-card { fill-opacity:.28 !important; }
+  #stage .pbt-meta-box { fill:rgba(232,212,127,.30) !important; }
+  #stage .heat-cell,#stage .ours-heat-cell { fill-opacity:.78; }
+  #stage .spinner-target { fill:rgba(255,255,255,.10) !important; }
+</style>
+<style>
+  #stage .practice-image,#stage .pbt-pool,#stage .fxp-pool,#stage .fxp-training-card,#stage .ours-shell,#stage .ours-pool,#stage .ours-analysis-shell { fill:rgba(17,28,30,.78); stroke:#59706c; }
+  #stage .fxp-pool-main,#stage .ours-flow-box { fill:rgba(78,126,160,.25); stroke:#83b4ce; }
+  #stage .fxp-pool-counter,#stage .ours-counter-card { fill:rgba(205,151,87,.25); stroke:#d9ac76; }
+  #stage .fxp-meta-box,#stage .ours-meta-card { fill:rgba(218,184,78,.3); stroke:#ddc36f; }
+  #stage .leader,#stage .fxp-selfplay-arc,#stage .ours-selfplay-arc,#stage .pbt-arrow { stroke:#dce8e3; }
+  #stage .spinner-target { fill:rgba(255,255,255,.15); stroke:#dce8e3; }
+  #stage .pbt-pool,#stage .fxp-joint-frame,#stage .fxp-main-frame,#stage .ours-prune-frame { fill:transparent; stroke:#b1d7cd; }
+  #stage .policy-card,#stage .fxp-training-card { fill:rgba(89,146,185,.72); stroke:#a5d6e8; }
+  #stage .ours-shell,#stage .ours-pool,#stage .ours-analysis-shell { fill:rgba(18,31,33,.82); }
+  #stage .heat-cell { stroke:#152325; }
+  #stage .row-highlight { stroke:#f3d978; }
+  #stage .ours-prune-strike,#stage .ours-dominance-arrow,#stage .ours-floor-line { stroke:#f0a265; }
+  #stage .heat-label,#stage .legend-label,#stage .axis-label,#stage .ours-axis-label { fill:#e4ede8; }
+  #stage .policy-card { fill:#d7e5f2; fill-opacity:.95; stroke:#91abc2; }
+  #stage .policy-card text,#stage .policy-card .math { fill:#22323b; }
+  #stage #opponentCard { fill:#c4d7e8; fill-opacity:.94; }
+  #stage .pbt-pool,#stage .fxp-pool,#stage .ours-pool { fill:rgba(17,28,30,.9); stroke:#9bbab2; }
+  #stage .fxp-pool-main { fill:#d7e5f2; stroke:#91abc2; }
+  #stage .fxp-pool-counter { fill:#f4dfbf; stroke:#cfad78; }
+  #stage .fxp-pool-main text,#stage .fxp-pool-counter text { fill:#26353b; }
+  #stage .pbt-meta-box,#stage .fxp-meta-box,#stage .ours-meta-card { fill:#e8d47f; stroke:#aa9145; }
+  #stage .pbt-meta-box text,#stage .ours-meta-card text { fill:#302b1b; }
+  #stage .heat-cell { stroke:#34494a; stroke-width:2; }
+  #stage .heat-label { fill:#edf5f0; }
+  #stage .copy-label,#stage .cycle-note,#stage .pbt-label,#stage .pbt-policy-label,#stage .pbt-title,#stage .pbt-payoff-label,#stage .fxp-title,#stage .fxp-pool-title,#stage .fxp-policy-side-label,#stage .fxp-sampling-label,#stage .fxp-arrow-label,#stage .fxp-selfplay-label,#stage .fxp-mainplay-label,#stage .fxp-training-note,#stage .fxp-training-title,#stage .ours-title,#stage .ours-section-title,#stage .ours-flow-label,#stage .ours-flow-prob,#stage .ours-vs-label,#stage .ours-flow-box-title,#stage .ours-meta-label,#stage .ours-meta-star,#stage .ours-status-label,#stage .ours-pool-title,#stage .ours-pool-note,#stage .ours-analysis-title,#stage .ours-analysis-caption,#stage .ours-heat-legend-title,#stage .ours-heat-legend-label { fill:#e5eeea; }
+  #stage .leader { stroke:#dce8e3; }
+</style>
+<style>
+  #stage .panel { fill:rgba(16,25,27,.72); stroke:#526866; }
+  #stage text { fill:#dce8e3; }
+  #stage .muted, #stage [class*="muted"] { fill:#9eb0aa; }
+  .frame-header { background:rgba(10,17,18,.82); border-color:#526866; }
+  .icon-button { color:#dce8e3; background:rgba(255,255,255,.08); border-color:#526866; }
+  .frame-controls { display:none !important; }
+</style>
+<style>
+  #stage .panel,#stage .practice-image,#stage .pbt-pool,#stage .pbt-meta-box,
+  #stage .fxp-pool,#stage .fxp-pool-main,#stage .fxp-pool-counter,#stage .fxp-training-card,#stage .fxp-counter-source,
+  #stage .ours-shell,#stage .ours-pool,#stage .ours-analysis-shell,#stage .ours-flow-box,#stage .ours-meta-card {
+    fill:rgba(20,34,36,.12) !important;
+    fill-opacity:1 !important;
+  }
+  #stage .policy-card,#stage #opponentCard,#stage .ours-main-card,#stage .ours-counter-card,
+  #stage .fxp-token-main rect,#stage .fxp-token-counter rect {
+    fill-opacity:.18 !important;
+    filter:none !important;
+  }
+  #stage .dashed-panel,#stage .practice-shell,#stage .fxp-joint-frame,#stage .fxp-main-frame,#stage .ours-prune-frame {
+    fill:none !important;
+  }
+  #stage .policy-card text,#stage .policy-card .math,#stage .fxp-pool-main text,#stage .fxp-pool-counter text,
+  #stage .pbt-meta-box text,#stage .ours-meta-card text { fill:#e5eeea !important; }
+  #stage .heat-cell,#stage .ours-heat-cell { fill-opacity:.78 !important; }
+  #stage rect[fill]:not(.heat-cell):not(.ours-heat-cell) { fill-opacity:.16 !important; }
+  #stage .pbt-probability-bar,#stage .fxp-probability-bar { fill-opacity:.72 !important; }
+</style>
+<style>
+  .frame-header, .progress-panel { display:none !important; }
+  .frame-controls { display:flex !important; position:absolute; z-index:4; top:18px; left:22px; gap:7px; align-items:center; }
+  #playBtn, #resetBtn, .speed-group { display:none !important; }
+</style>
+<style id="white-theme">
+  :root { --ink:#1d2930; --muted:#66736d; --paper:#fffefa; --line:#d4ddd6; --blue-card:#d8e6f7; }
+  body { background:#eef1ee !important; color:var(--ink) !important; }
+  .page { padding:18px 22px 30px !important; }
+  .recording-frame { background:var(--paper) !important; border-color:#cbd5ce !important; box-shadow:0 12px 30px rgba(28,39,48,.10) !important; }
+  .frame-header { background:#fffefaf2 !important; border-color:#e0e6df !important; }
+  #stage { background:#fffefa !important; }
+  #stage text { fill:var(--ink) !important; }
+  #stage .muted { fill:var(--muted) !important; }
+  #stage .panel,#stage .dashed-panel,#stage .practice-shell { fill:#fffefa !important; fill-opacity:1 !important; stroke:#b9c7bf !important; }
+  #stage .policy-card,#stage .practice-image { fill:#d8e6f7 !important; fill-opacity:1 !important; stroke:#7194bd !important; }
+  #stage #opponentCard { fill:#eef2ef !important; fill-opacity:1 !important; stroke:#87958d !important; }
+  #stage .match-label,#stage .section-label,#stage .simulation-title,#stage .legend-title,#stage .heat-label,#stage .copy-label,#stage .cycle-note { fill:var(--ink) !important; }
+  #stage .copy-label,#stage .cycle-note { stroke:#fffefa !important; }
+  #stage .match-arrow,#stage .leader,#stage .pbt-arrow,#stage .fxp-selfplay-arc,#stage .fxp-mainplay-label,#stage .fxp-arrow,#stage .ours-selfplay-arc,#stage .ours-double-arrow,#stage .ours-flow-arrow { stroke:#1d2930 !important; }
+  #stage .progress-track { fill:#e5ece8 !important; fill-opacity:1 !important; stroke:#b7c6be !important; }
+  #stage .progress-glow { stroke:#b4c6dc !important; }
+  #stage .spinner-target { fill:#fff !important; fill-opacity:1 !important; stroke:#1d2930 !important; }
+  #stage .pbt-pool,#stage .fxp-pool,#stage .ours-shell,#stage .ours-pool,#stage .ours-analysis-shell { fill:#fffefa !important; fill-opacity:1 !important; stroke:#b9c7bf !important; }
+  #stage .pbt-meta-box,#stage .ours-meta-card { fill:#f3d875 !important; fill-opacity:1 !important; stroke:#987326 !important; }
+  #stage .pbt-meta-box text,#stage .ours-meta-card text { fill:#302b1b !important; }
+  #stage .fxp-pool-main { fill:#f6f9fd !important; fill-opacity:1 !important; stroke:#aebfd1 !important; }
+  #stage .fxp-pool-counter { fill:#fffaf1 !important; fill-opacity:1 !important; stroke:#d7bd91 !important; }
+  #stage .fxp-pool-main text,#stage .fxp-pool-counter text { fill:#26353b !important; }
+  #stage .fxp-training-card { fill:#fff !important; fill-opacity:1 !important; stroke:#cfd8e2 !important; }
+  #stage .ours-flow-box { fill:#f7faff !important; fill-opacity:1 !important; stroke:#213d69 !important; }
+  #stage .ours-main-card { fill:#dce9f4 !important; fill-opacity:1 !important; }
+  #stage .ours-counter-card { fill:#f6e7b5 !important; fill-opacity:1 !important; }
+  #stage .ours-heat-cell,#stage .heat-cell { stroke:#fffefa !important; fill-opacity:.95 !important; }
+  #stage .heat-label,#stage .legend-label,#stage .axis-label,#stage .ours-axis-label,#stage .pbt-title,#stage .pbt-label,#stage .pbt-policy-label,#stage .pbt-payoff-label,#stage .fxp-title,#stage .fxp-pool-title,#stage .fxp-policy-side-label,#stage .fxp-sampling-label,#stage .fxp-arrow-label,#stage .fxp-selfplay-label,#stage .fxp-mainplay-label,#stage .fxp-training-note,#stage .fxp-training-title,#stage .ours-title,#stage .ours-section-title,#stage .ours-flow-label,#stage .ours-flow-prob,#stage .ours-vs-label,#stage .ours-flow-box-title,#stage .ours-meta-label,#stage .ours-status-label,#stage .ours-pool-title,#stage .ours-pool-note,#stage .ours-analysis-title,#stage .ours-analysis-caption,#stage .ours-heat-legend-title,#stage .ours-heat-legend-label { fill:var(--ink) !important; }
+  #stage .dominance-label,#stage .floor-label { fill:#a7463d !important; }
+  #stage .dominance-arrow,#stage .ours-dominance-arrow,#stage .ours-prune-strike,#stage .ours-floor-line { stroke:#c5514d !important; }
+  .frame-header,.progress-panel,.frame-controls { display:flex !important; }
+  .progress-panel { background:#fffefa !important; }
+  .progress-panel label,#stepCount { color:var(--muted) !important; }
+  #timeline { accent-color:#2e8a70 !important; }
+  #playBtn,#resetBtn,.speed-group { display:flex !important; }
+</style>
+
+<style id="web-version-theme">
+  html,body,.page,#stage,.frame-header { background:transparent !important; }
+  .recording-frame,.progress-panel { background:rgba(255,255,255,.5) !important; }
+  #stage #simulationBox > .dashed-panel,#stage .practice-shell { fill:none !important; }
+  #stage #spinnerVideoFrame,#stage .spinner-video-shell,#stage .spinner-geometry { background:transparent !important; }
+  #stage #spinnerTarget { fill:rgba(255,255,255,.3) !important; fill-opacity:1 !important; }
+  #stage #cycleNote { fill:#000 !important; stroke:none !important; }
+</style>
+<style id="readable-embed-theme">
+  #stage .tiny { font-size:19px; }
+  #stage .small { font-size:21px; }
+  #stage .label { font-size:23px; }
+  #stage .section-label { font-size:26px; }
+  #stage .match-label { font-size:28px; }
+  #stage .simulation-title,#stage #practicePanel .section-label { font-size:31px; }
+  #stage .heat-label { font-size:19px; }
+  #stage .legend-title { font-size:22px; }
+  #stage .legend-label { font-size:20px; }
+  #stage .cycle-note { font-size:22px; }
+  :root { --paper:#fff; --ink:#16252e; --muted:#40534d; }
+  html,body { margin:0; min-width:0; background:transparent !important; }
+  html.is-readable-embed { overflow:hidden; }
+  .page { width:100%; padding:0 !important; background:#fff !important; border-radius:12px; overflow:hidden; transition:background-color .3s ease; }
+  html.is-spotlit .page,.page:hover,.page:focus-within { background:#fff !important; }
+  .recording-frame,.progress-panel,#stage,.frame-header { background:transparent !important; }
+  .recording-frame { width:100%; border:0 !important; box-shadow:none !important; }
+  #stage { text-rendering:optimizeLegibility; }
+  #stage .heat-cell { fill-opacity:1 !important; }
+  .sr-only { top:0; left:0; }
+  #playBtn,#resetBtn { display:grid !important; }
+  #stage .panel,#stage .compare-panel { fill:rgba(255,255,255,.48) !important; }
+  .frame-header { display:none !important; }
+  .frame-controls { position:static; display:flex !important; flex-shrink:0; align-items:center; gap:5px; }
+  .progress-panel { display:flex !important; min-height:54px; padding:9px 12px; gap:10px; border-top:1px solid rgba(64,83,77,.18); }
+  .progress-panel label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .progress-panel #timeline { width:auto; min-width:40px; flex:1; }
+  .progress-panel #stepCount { min-width:46px; font:600 13px/1.2 "Segoe UI",Arial,sans-serif; color:var(--ink) !important; }
+  .icon-button { width:32px; height:32px; flex-shrink:0; }
+  .icon-button svg { width:16px; height:16px; }
+  .speed { font-size:13px; }
+  @media (max-width:540px) { .progress-panel { padding:8px; gap:7px; } .speed-group { display:none !important; } }
+  @media (prefers-reduced-motion:reduce) { .page { transition:none; } }
+</style>
+</head>
+<body>
+  <main class="page">
+    <section class="recording-frame" aria-label="Self-play training animation">
+      <svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="diagramTitle diagramDesc">
+        <title id="diagramTitle">Self-play strategy training and non-transitive cycle</title>
+        <desc id="diagramDesc">A train-versus-frozen-opponent loop. Each trained policy is copied to the opponent pool and produces a lower-triangle win-rate heatmap, followed by fictitious self-play.</desc>
+        <defs>
+          <marker id="arrowDark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#000"/></marker>
+          <marker id="arrowDarkStart" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M10 0 L0 5 L10 10 Z" fill="#000"/></marker>
+          <filter id="cardShadow" x="-20%" y="-25%" width="140%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#16253b" flood-opacity=".22"/></filter>
+          <filter id="oursGlow" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#2b9a70" flood-opacity=".45"/></filter>
+          <linearGradient id="discGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eb3fa4"/><stop offset="1" stop-color="#9b166e"/></linearGradient>
+          <linearGradient id="topGradient" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#aab5c0"/><stop offset=".45" stop-color="#f5f7f8"/><stop offset="1" stop-color="#7d8996"/></linearGradient>
+          <linearGradient id="bottomGradient" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#667583"/><stop offset=".5" stop-color="#e5e9ed"/><stop offset="1" stop-color="#4c5865"/></linearGradient>
+          <linearGradient id="winRateScaleVertical" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c96d5b"/><stop offset=".5" stop-color="#f1eee1"/><stop offset="1" stop-color="#4d9b80"/></linearGradient>
+        </defs>
+        <g id="layer">
+          <text id="mainTitle" class="title reveal-item" x="800" y="76" text-anchor="middle">Self Play</text>
+
+          <g id="topScene">
+            <g id="trainedBlock" class="reveal-item">
+              <text id="trainedPolicyLabel" class="section-label" x="630" y="140" text-anchor="middle">Trained policy</text>
+              <rect id="trainCard" class="policy-card" x="575" y="164" width="110" height="68" rx="10"/>
+              <g id="trainPolicyGlyph"></g>
+            </g>
+            <g id="matchBlock" class="reveal-item">
+              <text class="match-label" x="800" y="176" text-anchor="middle">VS.</text>
+              <path id="matchArrow" class="match-arrow" d="M703 198 H897" marker-start="url(#arrowDarkStart)" marker-end="url(#arrowDark)"/>
+            </g>
+            <g id="opponentBlock" class="reveal-item">
+              <text id="opponentLabel" class="section-label" x="970" y="140" text-anchor="middle">Frozen policy</text>
+              <rect id="opponentCard" class="policy-card" x="915" y="164" width="110" height="68" rx="10"/>
+              <g id="opponentPolicyGlyph"></g>
+            </g>
+            <path id="copyCurve" class="copy-curve" d="M685 222 C738 272 862 272 915 222"/>
+            <text id="copyLabel" class="copy-label hidden" x="800" y="306" text-anchor="middle">copy checkpoint</text>
+            <g id="trainingMeta" class="reveal-item">
+            <rect class="progress-track" x="575" y="246" width="110" height="10" rx="5"/>
+            <rect id="progressFill" class="progress-fill" x="575" y="246" width="0" height="10" rx="5"/>
+            <path class="progress-glow" d="M575 251 H685"/>
+            <text id="progressLabel" class="small" x="630" y="272" text-anchor="middle">Ready to train π2</text>
+            </g>
+            <g id="copyToken" class="copy-token">
+              <rect x="-13" y="-10" width="26" height="20" rx="4" fill="#b8cde0" stroke="#000" stroke-width="2"/>
+              <animateMotion id="copyTokenMotion" begin="indefinite" dur=".58s" path="M685 222 C738 272 862 272 915 222" rotate="auto" fill="freeze"/>
+            </g>
+          </g>
+
+          <g id="simulationBox" class="hidden">
+            <rect class="dashed-panel" x="280" y="340" width="480" height="370" rx="24"/>
+            <text class="simulation-title" x="520" y="380" text-anchor="middle">Game simulation</text>
+            <text id="matrixCaption" class="legend-title" x="659" y="458" text-anchor="middle">win rate</text>
+            <g id="heatmap">
+              <g id="heatmapCells"></g>
+              <g id="heatmapAxes"></g>
+            </g>
+            <g id="heatLegend"></g>
+          </g>
+
+          <g id="practicePanel" class="hidden">
+            <rect class="practice-shell" x="280" y="340" width="480" height="370" rx="24"/>
+            <g id="practiceContent" class="hidden">
+              <text class="section-label" x="520" y="380" text-anchor="middle">In practice</text>
+              <rect class="practice-image" x="325" y="390" width="390" height="317" rx="10"/>
+              <image id="practiceEvidence" href="../images/non-transitive.png" x="325" y="390" width="390" height="317" preserveAspectRatio="xMidYMid meet"/>
+            </g>
+          </g>
+
+          <g id="cycleDetails" class="hidden">
+            <foreignObject id="spinnerVideoFrame" class="spinner-video-frame" x="920" y="340" width="390" height="370">
+              <div xmlns="http://www.w3.org/1999/xhtml" class="spinner-video-shell">
+                <iframe id="spinnerGeometry" class="spinner-geometry" src="top.html?mode=selfplay" title="Rotating non-transitive game geometry" scrolling="no"></iframe>
+              </div>
+            </foreignObject>
+          </g>
+          <g id="overlayLayer" class="hidden">
+            <path id="leaderTop" class="leader" d="M760 470 L1060 567"/>
+            <path id="leaderBottom" class="leader" d="M760 650 L1060 603"/>
+            <circle id="spinnerTarget" class="spinner-target" cx="1086" cy="585" r="28"/>
+            <text id="cycleNote" class="cycle-note" x="850" y="590" text-anchor="middle">non-transitive cycle</text>
+          </g>
+
+          <g id="pbtLayer" class="hidden">
+            <g id="pbtMetaSolver" class="pbt-reveal">
+              <rect class="pbt-meta-box" x="608" y="525" width="104" height="90" rx="12"/>
+              <text class="pbt-label" x="660" y="570" text-anchor="middle" dominant-baseline="middle">Meta-solver</text>
+            </g>
+            <g id="pbtPoolFrame" class="pbt-reveal">
+              <rect class="pbt-pool" x="820" y="475" width="515" height="245" rx="22"/>
+              <text class="pbt-label" x="1077" y="512" text-anchor="middle">Main Pool</text>
+              <text id="pbtSampleLabel" class="small pbt-reveal" x="1077" y="543" text-anchor="middle">sample probability</text>
+              <g id="pbtProbability" class="pbt-reveal">
+                <line x1="862" y1="646" x2="1292" y2="646" stroke="#000" stroke-width="2"/>
+                <rect class="pbt-probability-bar" data-policy="1" x="884" y="615" width="32" height="31" rx="5"/>
+                <rect class="pbt-probability-bar" data-policy="2" x="996" y="602" width="32" height="44" rx="5"/>
+                <rect class="pbt-probability-bar" data-policy="3" x="1108" y="588" width="32" height="58" rx="5"/>
+                <rect class="pbt-probability-bar" data-policy="4" x="1220" y="575" width="32" height="71" rx="5"/>
+              </g>
+            </g>
+            <g id="pbtMovingLabels"></g>
+            <text id="pbtTitle" class="pbt-title pbt-reveal" x="1077" y="438" text-anchor="middle">Fictitious self-play</text>
+            <text id="pbtPayoffLabel" class="pbt-payoff-label pbt-reveal" x="445" y="448" text-anchor="middle">winrate as payoff metric</text>
+          </g>
+          <g id="fxpLayer" class="hidden">
+            <g id="fxpLowerMatch" class="fxp-reveal fxp-lower-shift">
+              <text class="fxp-policy-side-label" x="548" y="374" text-anchor="end">Counter policy</text>
+              <rect id="fxpCounterCard" class="policy-card" x="575" y="334" width="110" height="68" rx="10"/>
+              <g id="fxpCounterGlyph"></g>
+              <text class="match-label" x="800" y="347" text-anchor="middle">VS.</text>
+              <path class="match-arrow fxp-lower-match-arrow" d="M703 368 H897" marker-start="url(#arrowDarkStart)" marker-end="url(#arrowDark)"/>
+              <rect id="fxpCounterOpponentCard" class="policy-card" x="915" y="334" width="110" height="68" rx="10"/>
+              <g id="fxpCounterOpponentGlyph"></g>
+            </g>
+            <g id="fxpMainPool" class="fxp-reveal">
+              <rect class="fxp-pool fxp-pool-main" x="820" y="575" width="515" height="220" rx="18"/>
+              <text class="fxp-pool-title" x="1077" y="610" text-anchor="middle">Main Pool</text>
+              <g id="fxpMainTokens"></g>
+              <g id="fxpMainProbability">
+                <line x1="875" y1="760" x2="1279" y2="760" stroke="#000" stroke-width="2"/>
+                <rect class="fxp-probability-bar" data-policy="1" x="900" y="722" width="36" height="38" rx="5"/>
+                <rect class="fxp-probability-bar" data-policy="2" x="1000" y="682" width="36" height="78" rx="5"/>
+                <rect class="fxp-probability-bar" data-policy="3" x="1100" y="710" width="36" height="50" rx="5"/>
+                <rect class="fxp-probability-bar" data-policy="4" x="1200" y="665" width="36" height="95" rx="5"/>
+              </g>
+            </g>
+            <g id="fxpCounterPool" class="fxp-reveal">
+              <rect class="fxp-pool fxp-pool-counter" x="250" y="575" width="515" height="220" rx="18"/>
+              <text class="fxp-pool-title" x="507" y="610" text-anchor="middle">Counter Pool</text>
+              <g id="fxpCounterTokens"></g>
+              <g id="fxpCounterProbability">
+                <line x1="305" y1="760" x2="709" y2="760" stroke="#000" stroke-width="2"/>
+                <rect class="fxp-probability-bar" data-policy="1" x="330" y="735" width="36" height="25" rx="5"/>
+                <rect class="fxp-probability-bar" data-policy="2" x="430" y="695" width="36" height="65" rx="5"/>
+                <rect class="fxp-probability-bar" data-policy="3" x="530" y="718" width="36" height="42" rx="5"/>
+                <rect class="fxp-probability-bar" data-policy="4" x="630" y="680" width="36" height="80" rx="5"/>
+              </g>
+            </g>
+            <text class="fxp-policy-side-label" x="548" y="204" text-anchor="end">Main policy</text>
+            <rect id="fxpMainFrame" class="fxp-main-frame fxp-reveal" x="800" y="550" width="555" height="250" rx="22"/>
+            <rect id="fxpJointFrame" class="fxp-joint-frame fxp-reveal" x="220" y="520" width="1145" height="300" rx="24"/>
+            <text id="fxpTitle" class="fxp-title fxp-reveal" x="792" y="488" text-anchor="middle"></text>
+            <g id="fxpTrainingCard" class="fxp-reveal">
+              <rect class="fxp-training-card" x="295" y="740" width="465" height="125" rx="12"/>
+              <text class="fxp-training-title" x="527" y="769" text-anchor="middle">Counter policy</text>
+              <g id="fxpCounterSource" class="fxp-counter-source">
+                <rect x="326" y="786" width="104" height="55" rx="8"/>
+                <g class="math">
+                  <text x="348" y="821" font-size="28">π</text>
+                  <text x="367" y="823" font-size="14" font-style="normal">C</text>
+                  <text x="381" y="801" font-size="14" font-style="normal" font-weight="700">4</text>
+                </g>
+              </g>
+              <text class="fxp-training-note" x="447" y="801" text-anchor="start">trained from scratch</text>
+              <text class="fxp-training-note" x="447" y="830" text-anchor="start">to exploit Main policy</text>
+            </g>
+          </g>
+          <g id="fxpArrowLayer" class="hidden">
+            <path id="fxpMainSampleArrow" class="fxp-arrow" d="M1077 550 L1077 392 L1025 392"/>
+            <text id="fxpSampleLabel" class="fxp-arrow-label" x="1065" y="352" text-anchor="middle">sample</text>
+            <path id="fxpSelfPlayArc" class="fxp-selfplay-arc" d="M568 222 A68 68 0 1 0 630 162" marker-end="url(#arrowDark)"/>
+            <text id="fxpSelfPlayLabel" class="fxp-selfplay-label" x="630" y="112" text-anchor="middle">prob. α self-play</text>
+            <text id="fxpMainPlayLabel" class="fxp-mainplay-label" x="800" y="270" text-anchor="middle">prob. 1−α</text>
+            <text id="fxpOpponentSampleLabel" class="fxp-arrow-label" x="1065" y="182" text-anchor="middle">sample</text>
+            <path id="fxpOpponentArrow" class="fxp-arrow" d="M1365 670 L1388 670 L1388 222 L1025 222"/>
+          </g>
+          <g id="fxpTravelToken" class="fxp-transfer-token">
+            <rect x="-37" y="-18" width="74" height="36" rx="7" fill="#f2e2b5" stroke="#000" stroke-width="2"/>
+            <g class="math">
+              <text x="-19" y="7" font-size="22">π</text>
+              <text x="-3" y="9" font-size="12" font-style="normal">C</text>
+              <text x="9" y="-5" font-size="12" font-style="normal" font-weight="700">4</text>
+            </g>
+            <animateMotion id="fxpCounterMotion" begin="indefinite" dur=".72s" path="M378 814 C535 710 965 755 1236 820" fill="freeze"/>
+          </g>
+          <g id="oursLayer" class="hidden">
+            <rect class="ours-shell" x="100" y="42" width="1400" height="820" rx="30"/>
+            <text id="oursTitle" class="ours-title" x="800" y="92" text-anchor="middle">Population evolution (FXP*)</text>
+
+            <g id="oursMainFlow" class="ours-flow">
+              <text class="ours-section-title" x="300" y="140" text-anchor="middle">Main policy update</text>
+              <rect class="ours-policy-card ours-main-card" x="180" y="165" width="205" height="78" rx="10"/>
+              <g id="oursMainPolicyGlyph"></g>
+              <path id="oursMainSelfPlayArc" class="ours-selfplay-arc" d="M385 190 A48 48 0 1 1 385 238" marker-end="url(#arrowDark)"/>
+              <text id="oursMainSelfPlayLabel" class="ours-flow-label" x="450" y="183" text-anchor="start">Self-play</text>
+              <text id="oursMainSelfPlayProb" class="ours-flow-prob" x="450" y="207" text-anchor="start">prob. α</text>
+              <path class="ours-double-arrow" d="M282 250 V300" marker-start="url(#arrowDarkStart)" marker-end="url(#arrowDark)"/>
+              <text class="ours-vs-label" x="310" y="282" text-anchor="start">VS.</text>
+              <rect id="oursMainSampleBox" class="ours-flow-box" x="155" y="315" width="250" height="72" rx="13"/>
+              <text id="oursMainSampleText" class="ours-flow-box-title" x="280" y="344" text-anchor="middle">Main &amp; Counter Pool</text>
+              <text id="oursMainSampleSubtext" class="ours-flow-box-title" x="280" y="370" text-anchor="middle">Sample</text>
+              <path class="ours-flow-arrow" d="M280 405 V389" marker-end="url(#arrowDark)"/>
+              <text class="ours-flow-label" x="280" y="414" text-anchor="middle">sample</text>
+              <rect class="ours-meta-card" x="180" y="430" width="205" height="72" rx="12"/>
+              <text class="ours-meta-label" x="282" y="463" text-anchor="middle">Meta Solver</text>
+              <text class="ours-meta-star" x="282" y="487" text-anchor="middle">*</text>
+              <text id="oursMainPruneState" class="ours-status-label" x="280" y="520" text-anchor="middle">strictly dominated prune</text>
+            </g>
+
+            <g id="oursCounterFlow" class="ours-flow">
+              <text class="ours-section-title" x="1300" y="140" text-anchor="middle">Counter policy update</text>
+              <rect class="ours-policy-card ours-counter-card" x="1195" y="165" width="210" height="78" rx="10"/>
+              <g id="oursCounterPolicyGlyph"></g>
+              <path class="ours-double-arrow" d="M1300 250 V300" marker-start="url(#arrowDarkStart)" marker-end="url(#arrowDark)"/>
+              <text class="ours-vs-label" x="1326" y="282" text-anchor="start">VS.</text>
+              <rect class="ours-flow-box" x="1175" y="315" width="250" height="72" rx="13"/>
+              <text class="ours-flow-box-title" x="1300" y="344" text-anchor="middle">Main Pool</text>
+              <text class="ours-flow-box-title" x="1300" y="370" text-anchor="middle">Sample</text>
+              <path class="ours-flow-arrow" d="M1300 405 V389" marker-end="url(#arrowDark)"/>
+              <text class="ours-flow-label" x="1300" y="414" text-anchor="middle">sample</text>
+              <rect class="ours-meta-card" x="1195" y="430" width="210" height="72" rx="12"/>
+              <text class="ours-meta-label" x="1300" y="471" text-anchor="middle">Meta Solver</text>
+            </g>
+
+            <g id="oursPoolArea">
+              <rect class="ours-pool" x="625" y="150" width="350" height="112" rx="20"/>
+              <text class="ours-pool-title" x="800" y="181" text-anchor="middle">Main Pool (π_M)</text>
+              <g id="oursMainPoolTokens"></g>
+              <rect class="ours-pool" x="625" y="285" width="350" height="112" rx="20"/>
+              <text class="ours-pool-title" x="800" y="316" text-anchor="middle">Counter Pool (π_C)</text>
+              <g id="oursCounterPoolTokens"></g>
+              <text class="ours-pool-note" x="800" y="425" text-anchor="middle">trained from scratch</text>
+            </g>
+
+            <g id="oursAnalysis">
+              <g id="oursHeatmapPanel" class="ours-analysis-panel">
+                <rect class="ours-analysis-shell" x="140" y="540" width="600" height="280" rx="20"/>
+                <text class="ours-analysis-title" x="440" y="574" text-anchor="middle">Cross-play payoff</text>
+                <g id="oursHeatmapGrid"></g>
+                <g id="oursHeatmapAxes"></g>
+                <g id="oursHeatLegend"></g>
+                <rect id="oursDominanceMFrame" class="ours-prune-frame" x="242" y="716" width="224" height="46" rx="8"/>
+                <rect id="oursDominanceCFrame" class="ours-prune-frame" x="242" y="668" width="224" height="46" rx="8"/>
+                <path id="oursDominanceArrow" class="ours-dominance-arrow" d="M480 740 C535 740 535 690 590 690" marker-end="url(#arrowDark)"/>
+                <text id="oursDominanceLabel" class="ours-dominance-label" x="614" y="687" text-anchor="middle">dominated</text>
+                <line id="oursPruneStrikeRow" class="ours-prune-strike" x1="238" y1="691" x2="474" y2="691"/>
+                <line id="oursPruneStrikeCol" class="ours-prune-strike" x1="382" y1="588" x2="382" y2="782"/>
+                <text id="oursPruneCaption" class="ours-analysis-caption" x="440" y="799" text-anchor="middle">strictly dominated policy</text>
+              </g>
+              <g id="oursFloorPanel" class="ours-analysis-panel">
+                <rect class="ours-analysis-shell" x="770" y="540" width="690" height="280" rx="20"/>
+                <text class="ours-analysis-title" x="1115" y="574" text-anchor="middle">Balanced opponent sampling</text>
+                <g id="oursProbabilityBars"></g>
+                <line id="oursFloorLine" class="ours-floor-line" x1="865" y1="672" x2="1385" y2="672"/>
+                <text id="oursFloorValue" class="ours-floor-value" x="1392" y="678" text-anchor="start">floor</text>
+                <text id="oursFloorCaption" class="ours-analysis-caption" x="1115" y="799" text-anchor="middle">sample probability</text>
+                <text id="oursBalancedLabel" class="ours-balanced-label" x="1115" y="618" text-anchor="middle">balanced sample</text>
+              </g>
+            </g>
+          </g>
+          <g id="pbtArrowLayer" class="hidden">
+            <path id="pbtPayoffArrow" class="pbt-arrow pbt-reveal" d="M535 570 H608"/>
+            <path id="pbtSolverArrow" class="pbt-arrow pbt-reveal" d="M712 570 C800 570 895 543 984 543"/>
+            <path id="pbtSampleArrow" class="pbt-arrow pbt-reveal" d="M1150 543 C1300 510 1390 470 1390 420 C1390 340 1230 285 1020 238"/>
+          </g>
+        </g>
+      </svg>
+      <div class="frame-controls" aria-label="Playback controls">
+        <button class="icon-button" id="prevBtn" title="Previous step" aria-label="Previous step"><svg viewBox="0 0 20 20"><path d="M12 4 L6 10 L12 16"/></svg></button>
+        <button class="icon-button" id="playBtn" title="Play" aria-label="Play"><svg viewBox="0 0 20 20"><path id="playIcon" d="M6 4 L15 10 L6 16 Z"/></svg></button>
+        <button class="icon-button" id="nextBtn" title="Next step" aria-label="Next step"><svg viewBox="0 0 20 20"><path d="M8 4 L14 10 L8 16"/></svg></button>
+        <button class="icon-button" id="resetBtn" title="Reset" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M4 8 A6.5 6.5 0 1 1 4 13 M4 3 V8 H9"/></svg></button>
+        <div class="speed-group" aria-label="Playback speed"><button class="speed" data-speed="0.7" aria-pressed="false">0.7x</button><button class="speed" data-speed="1" aria-pressed="true">1x</button><button class="speed" data-speed="1.5" aria-pressed="false">1.5x</button></div>
+      </div>
+    </section>
+    <div class="progress-panel"><label for="timeline">Animation group</label><input id="timeline" type="range" min="0" value="0" aria-label="Animation group"><output id="stepCount" for="timeline"></output></div>
+    <div id="liveRegion" class="sr-only" aria-live="polite"></div>
+  </main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const PI = String.fromCharCode(960);
+  const NS = 'http://www.w3.org/2000/svg';
+  const node = (tag, attrs = {}, value) => {
+    const el = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([key, val]) => el.setAttribute(key, val));
+    if (value !== undefined) el.textContent = value;
+    return el;
+  };
+  const text = (parent, x, y, value, cls = '', anchor = 'middle') => {
+    const el = node('text', { x, y, class: cls, 'text-anchor': anchor }, value);
+    parent.append(el);
+    return el;
+  };
+  const policySymbol = (parent, number, x, y, size = 46) => {
+    const group = node('g', { class:'math' });
+    group.append(node('text', { x:x - size * .38, y:y + size * .25, 'font-size':size }, PI));
+    group.append(node('text', { x:x + size * .18, y:y - size * .18, 'font-size':size * .52, 'font-style':'normal', 'font-weight':'700' }, String(number)));
+    parent.append(group);
+    return group;
+  };
+  const steps = [
+    { id:'start', title:PI + '1 vs ' + PI + '1', duration:1500 },
+    { id:'trainPi2', title:'Training ' + PI + '2', duration:950 },
+    { id:'pi2', title:PI + '2 copied to opponent', duration:1700 },
+    { id:'trainPi3', title:'Training ' + PI + '3', duration:950 },
+    { id:'pi3', title:PI + '3 copied to opponent', duration:1700 },
+    { id:'trainPi4', title:'Training ' + PI + '4', duration:950 },
+    { id:'pi4', title:PI + '4 reveals a cycle', duration:1900 },
+    { id:'cycle', title:'Non-transitive cycle', duration:4400 },
+    { id:'inPractice', title:'In practice', duration:1700 },
+    { id:'complete', title:'Self-play loop complete', duration:600 },
+    { id:'pbt', title:'Fictitious self-play', duration:5200 },
+    { id:'fxp', title:'Fictitious cross-play', duration:4300 },
+    { id:'prune', title:'Strictly dominated policy pruning', duration:5200 }
+  ];
+  const indexOf = id => steps.findIndex(step => step.id === id);
+  const stateAt = index => steps[Math.max(0, Math.min(steps.length - 1, index))].id;
+  let current = 0;
+  let elapsed = 0;
+  let playing = false;
+  let speed = 1;
+  let frame = null;
+  let lastTime = null;
+  let lastRendered = -1;
+  let revealTimer = null;
+  let sequenceTimers = [];
+  let practiceRevealTimer = null;
+  let pbtTimers = [];
+  let fxpTimers = [];
+  let oursTimers = [];
+  let fxpOpponentReady = false;
+
+  function cardPolicy(id, number) {
+    const group = $(id);
+    group.replaceChildren();
+    policySymbol(group, number, id === 'trainPolicyGlyph' ? 630 : 970, 198, 38);
+  }
+
+  function cardOpponentNotation() {
+    const group = $('opponentPolicyGlyph');
+    group.replaceChildren();
+    const notation = node('g', { class:'math' });
+    notation.append(node('text', { x:944, y:209, 'font-size':38 }, PI));
+    notation.append(node('text', { x:969, y:210, 'font-size':15, 'font-style':'normal' }, 'opp'));
+    group.append(notation);
+  }
+
+  function policyNotation(parent, x, y, subscript = '', superscript = '', size = 38) {
+    parent.replaceChildren();
+    const group = node('g', { class:'math' });
+    group.append(node('text', { x:x - size * .38, y:y + size * .25, 'font-size':size }, PI));
+    if (subscript) group.append(node('text', { x:x + size * .16, y:y + size * .34, 'font-size':size * .35, 'font-style':'normal' }, subscript));
+    if (superscript) group.append(node('text', { x:x + size * .16, y:y - size * .18, 'font-size':size * .48, 'font-style':'normal', 'font-weight':'700' }, superscript));
+    parent.append(group);
+    return group;
+  }
+
+  function setFxpTopLayout(active) {
+    ['trainedBlock','matchBlock','opponentBlock'].forEach(id => $(id).classList.toggle('fxp-top-shift', active));
+    $('trainedPolicyLabel').setAttribute('y', active ? '116' : '140');
+    $('opponentLabel').setAttribute('y', active ? '116' : '140');
+  }
+
+  function setFxpTopNotation() {
+    setFxpTopLayout(true);
+    policyNotation($('trainPolicyGlyph'), 630, 198, 'M');
+    policyNotation($('opponentPolicyGlyph'), 970, 198, 'M', 'opp');
+  }
+
+  function setPbtTopNotation() {
+    setFxpTopLayout(false);
+    policyNotation($('trainPolicyGlyph'), 630, 198, 'm');
+    policyNotation($('opponentPolicyGlyph'), 970, 198, '', 'opp');
+  }
+
+  function setFxpLowerNotation() {
+    policyNotation($('fxpCounterGlyph'), 630, 368, 'C');
+    policyNotation($('fxpCounterOpponentGlyph'), 970, 368, 'C', 'opp');
+  }
+
+  function mainPolicyToken(parent, number, x, y) {
+    const token = node('g', { class:'fxp-policy fxp-token-main', 'data-main-policy':number });
+    token.append(node('rect', { x:x - 38, y:y - 19, width:76, height:38, rx:7 }));
+    token.append(node('text', { x:x - 20, y:y + 8, class:'math', 'font-size':23 }, PI));
+    token.append(node('text', { x:x + 1, y:y + 9, class:'math', 'font-size':12, 'font-style':'normal' }, 'M'));
+    token.append(node('text', { x:x + 14, y:y - 4, class:'math', 'font-size':12, 'font-style':'normal', 'font-weight':'700' }, String(number)));
+    parent.append(token);
+    return token;
+  }
+
+  function counterPolicyToken(parent, number, x, y) {
+    const token = node('g', { class:'fxp-policy', 'data-counter-policy':number });
+    token.append(node('rect', { x:x - 36, y:y - 19, width:72, height:38, rx:7, class:'fxp-counter-token' }));
+    token.append(node('text', { x:x - 18, y:y + 8, class:'math', 'font-size':23 }, PI));
+    token.append(node('text', { x:x + 1, y:y + 9, class:'math', 'font-size':12, 'font-style':'normal' }, 'C'));
+    token.append(node('text', { x:x + 13, y:y - 4, class:'math', 'font-size':12, 'font-style':'normal', 'font-weight':'700' }, String(number)));
+    parent.append(token);
+    return token;
+  }
+
+  const fxpInitialMainProbabilities = [.18, .26, .22, .34];
+  const fxpInitialCounterProbabilities = [.14, .30, .22, .34];
+  // The final FXP distribution is shared by both pools and sums to one.
+  const fxpJointProbabilities = [.16, .13, .11, .09, .15, .13, .12, .11];
+  function setFxpProbabilityBars(mainValues, counterValues, scale) {
+    const bars = [
+      ...document.querySelectorAll('#fxpMainProbability .fxp-probability-bar'),
+      ...document.querySelectorAll('#fxpCounterProbability .fxp-probability-bar')
+    ];
+    [...mainValues, ...counterValues].forEach((probability, index) => {
+      const bar = bars[index];
+      const height = Math.max(12, Math.round(probability * scale));
+      bar.setAttribute('height', String(height));
+      bar.setAttribute('y', String(760 - height));
+      bar.setAttribute('data-probability', probability.toFixed(2));
+    });
+  }
+
+  const policyColors = { 1:'#d7e3f2', 2:'#d2e9ea', 3:'#dcebc9', 4:'#eee0b8' };
+  const mixColor = (from, to, amount) => {
+    const parse = value => value.match(/[a-f\d]{2}/gi).map(channel => parseInt(channel, 16));
+    const a = parse(from), b = parse(to);
+    return '#' + a.map((value, index) => Math.round(value + (b[index] - value) * amount).toString(16).padStart(2, '0')).join('');
+  };
+  const setCardColor = (id, color) => { $(id).style.fill = color; };
+
+  const winRateHeat = value => {
+    const low = [201, 109, 91], mid = [241, 238, 225], high = [77, 155, 128];
+    const a = value < .5 ? low : mid;
+    const b = value < .5 ? mid : high;
+    const t = value < .5 ? value * 2 : (value - .5) * 2;
+    return 'rgb(' + a.map((channel, index) => Math.round(channel + (b[index] - channel) * t)).join(',') + ')';
+  };
+
+  const winRateMatrices = {
+    2: [[.50, .28], [.72, .50]],
+    3: [[.50, .27, .19], [.73, .50, .32], [.81, .68, .50]],
+    4: [[.50, .27, .19, .64], [.73, .50, .32, .58], [.81, .68, .50, .24], [.36, .42, .76, .50]]
+  };
+
+  function heatValue(row, col, size) {
+    return winRateMatrices[size][row][col];
+  }
+
+  function drawHeatmap(size, finalState, animateCells = false, showCells = true) {
+    const map = $('heatmap');
+    const cells = $('heatmapCells');
+    const axes = $('heatmapAxes');
+    const cell = 45;
+    const top = 480;
+    const previousVisibleSize = Number(map.dataset.visibleSize || 0);
+    const renderedSize = Math.max(Number(map.dataset.renderedSize || 0), size);
+    const visibleSize = showCells ? size : 0;
+    const width = cell * visibleSize;
+    const left = 480 - width / 2;
+
+    for (let i = 0; i < renderedSize; i += 1) {
+      let columnLabel = axes.querySelector('[data-axis="x' + i + '"]');
+      if (!columnLabel) {
+        columnLabel = node('text', { class:'heat-label', 'data-axis':'x' + i });
+        axes.append(columnLabel);
+      }
+      columnLabel.textContent = PI + (i + 1);
+      columnLabel.setAttribute('x', left + i * cell + cell / 2);
+      columnLabel.setAttribute('y', top - 10);
+      columnLabel.setAttribute('text-anchor', 'middle');
+      columnLabel.style.display = i < visibleSize ? '' : 'none';
+
+      let rowLabel = axes.querySelector('[data-axis="y' + i + '"]');
+      if (!rowLabel) {
+        rowLabel = node('text', { class:'heat-label', 'data-axis':'y' + i });
+        axes.append(rowLabel);
+      }
+      rowLabel.textContent = PI + (i + 1);
+      rowLabel.setAttribute('x', left - 16);
+      rowLabel.setAttribute('y', top + i * cell + cell / 2 + 5);
+      rowLabel.setAttribute('text-anchor', 'end');
+      rowLabel.style.display = i < visibleSize ? '' : 'none';
+
+      for (let j = 0; j < renderedSize; j += 1) {
+        const key = i + '-' + j;
+        let rect = cells.querySelector('[data-cell-key="' + key + '"]');
+        if (!rect) {
+          const value = heatValue(i, j, size);
+          rect = node('rect', { fill:i === j ? '#eef2f6' : winRateHeat(value), class:'heat-cell static', 'data-cell-key':key, 'data-row':i, 'data-col':j, 'data-win-rate':value.toFixed(2) });
+          cells.append(rect);
+        }
+        const visible = i < visibleSize && j < visibleSize;
+        rect.setAttribute('x', left + j * cell);
+        rect.setAttribute('y', top + i * cell);
+        rect.setAttribute('width', cell);
+        rect.setAttribute('height', cell);
+        rect.setAttribute('rx', 3);
+        if (!visible) {
+          rect.style.display = 'none';
+          rect.classList.remove('reveal');
+          rect.classList.add('static');
+          continue;
+        }
+        const wasHidden = rect.style.display === 'none';
+        rect.style.display = '';
+        const newlyAdded = previousVisibleSize === 0 || i >= previousVisibleSize || j >= previousVisibleSize || wasHidden;
+        if (animateCells && newlyAdded) {
+          rect.classList.remove('static', 'reveal');
+          rect.style.setProperty('--cell-delay', ((i + j) * 28) + 'ms');
+          rect.classList.add('reveal');
+        } else if (!rect.classList.contains('reveal')) {
+          rect.classList.add('static');
+        }
+      }
+    }
+    const highlight = $('rowHighlight') || node('rect', { id:'rowHighlight', class:'row-highlight' });
+    const overlay = $('overlayLayer');
+    if (!highlight.parentNode && overlay) overlay.append(highlight);
+    highlight.setAttribute('x', left - 8);
+    highlight.setAttribute('y', top + (visibleSize - 1) * cell - 6);
+    highlight.setAttribute('width', width + 16);
+    highlight.setAttribute('height', cell + 12);
+    highlight.style.opacity = '0';
+    map.dataset.renderedSize = String(renderedSize);
+    map.dataset.visibleSize = String(visibleSize);
+    const legend = $('heatLegend');
+    legend.replaceChildren();
+    legend.append(node('rect', { x:650, y:480, width:18, height:180, rx:4, fill:'url(#winRateScaleVertical)' }));
+    text(legend, 680, 493, '1', 'legend-label', 'start');
+    text(legend, 680, 660, '0', 'legend-label', 'start');
+  }
+
+  function drawPracticeMap() {
+    const group = $('practiceMiniMap');
+    group.replaceChildren();
+    const cols = 13;
+    const rows = 9;
+    const left = 88;
+    const top = 545;
+    const w = 27;
+    const h = 25;
+    const colors = ['#1b845f','#2d9a6d','#68b889','#e9e7bb','#f0c66f','#ed9865','#d84a44','#bb2535'];
+    for (let i = 0; i < rows; i += 1) {
+      for (let j = 0; j < cols; j += 1) {
+        const diagonal = Math.abs(j - i * 1.5);
+        const value = Math.min(colors.length - 1, Math.max(0, Math.round((diagonal + ((i * 7 + j * 3) % 4)) / 2)));
+        group.append(node('rect', { x:left + j * w, y:top + i * h, width:w + .6, height:h + .6, fill:colors[value], class:'heat-cell' }));
+      }
+    }
+    group.append(node('rect', { x:449, y:545, width:13, height:225, rx:3, fill:'url(#practiceScale)' }));
+    for (let i = 0; i < 6; i += 1) group.append(node('rect', { x:450, y:550 + i * 41, width:11, height:41, fill:colors[Math.min(colors.length - 1, i + 1)] }));
+    text(group, 468, 554, '1.0', 'legend-label', 'start');
+    text(group, 468, 772, '0.0', 'legend-label', 'start');
+  }
+
+  function ensurePracticeScale() {
+    const defs = $('stage').querySelector('defs');
+    if ($('practiceScale')) return;
+    const gradient = node('linearGradient', { id:'practiceScale', x1:'0%', x2:'0%', y1:'100%', y2:'0%' });
+    gradient.append(node('stop', { offset:'0%', 'stop-color':'#bb2535' }));
+    gradient.append(node('stop', { offset:'50%', 'stop-color':'#f1e9b9' }));
+    gradient.append(node('stop', { offset:'100%', 'stop-color':'#1b845f' }));
+    defs.append(gradient);
+  }
+
+  function setVisible(id, visible) {
+    const el = $(id);
+    if (!el) return;
+    el.classList.toggle('visible', visible);
+    el.classList.toggle('hidden', !visible);
+  }
+
+  function clearRevealTimer() {
+    if (revealTimer !== null) window.clearTimeout(revealTimer);
+    revealTimer = null;
+  }
+
+  function clearSequenceTimers() {
+    sequenceTimers.forEach(timer => window.clearTimeout(timer));
+    sequenceTimers = [];
+  }
+
+  function clearPracticeRevealTimer() {
+    if (practiceRevealTimer !== null) window.clearTimeout(practiceRevealTimer);
+    practiceRevealTimer = null;
+  }
+
+  function clearPbtTimers() {
+    pbtTimers.forEach(timer => window.clearTimeout(timer));
+    pbtTimers = [];
+  }
+
+  function schedulePbt(callback, delay) {
+    const timer = window.setTimeout(() => {
+      pbtTimers = pbtTimers.filter(item => item !== timer);
+      callback();
+    }, delay);
+    pbtTimers.push(timer);
+    return timer;
+  }
+
+  function resetPbtScene() {
+    clearPbtTimers();
+    $('simulationBox').insertBefore($('heatmap'), $('heatLegend'));
+    $('pbtMovingLabels').replaceChildren();
+    $('heatmap').classList.remove('pbt-positioned');
+    $('heatmapCells').classList.remove('shrunk');
+    $('heatmapAxes').querySelectorAll('[data-axis^="x"]').forEach(label => label.classList.remove('pbt-axis-source'));
+    $('heatmapAxes').querySelectorAll('[data-axis^="y"]').forEach(label => label.classList.remove('pbt-row-source'));
+    $('heatLegend').classList.remove('pbt-faded');
+    $('matrixCaption').classList.remove('pbt-faded');
+    ['pbtArrowLayer','pbtMetaSolver','pbtPayoffLabel','pbtPayoffArrow','pbtSolverArrow','pbtPoolFrame','pbtSampleLabel','pbtProbability','pbtSampleArrow','pbtTitle'].forEach(id => {
+      const el = $(id);
+      el.classList.remove('visible');
+      el.classList.add('hidden');
+    });
+    document.querySelectorAll('#pbtProbability .pbt-probability-bar').forEach(bar => bar.classList.remove('shown'));
+  }
+
+  function preparePbtLabels() {
+    const targets = [900, 1012, 1124, 1236];
+    const sourceLabels = $('heatmapAxes').querySelectorAll('[data-axis^="x"]');
+    sourceLabels.forEach((source, index) => {
+      const x = Number(source.getAttribute('x'));
+      const y = Number(source.getAttribute('y'));
+      const label = node('text', { class:'heat-label pbt-policy-label pbt-moving-label', x, y, 'text-anchor':'middle' }, source.textContent);
+      const motion = node('animateTransform', {
+        attributeName:'transform', attributeType:'XML', type:'translate', from:'0 0',
+        to:(targets[index] - x) + ' ' + (675 - y), begin:'indefinite', dur:'1.05s', fill:'freeze'
+      });
+      label.append(motion);
+      $('pbtMovingLabels').append(label);
+    });
+  }
+
+  function startPbtSequence() {
+    resetPbtScene();
+    setVisible('pbtArrowLayer', true);
+    setVisible('pbtPoolFrame', true);
+    setVisible('pbtTitle', true);
+    preparePbtLabels();
+    schedulePbt(() => {
+      $('heatmapAxes').querySelectorAll('[data-axis^="x"]').forEach(label => label.classList.add('pbt-axis-source'));
+      $('pbtMovingLabels').querySelectorAll('.pbt-moving-label').forEach((label, index) => {
+        label.classList.add('flying');
+        const motion = label.querySelector('animateTransform');
+        schedulePbt(() => motion.beginElement(), index * 85);
+      });
+    }, 180);
+    schedulePbt(() => {
+      $('heatmap').classList.add('pbt-positioned');
+      $('heatmapCells').classList.add('shrunk');
+      $('heatmapAxes').querySelectorAll('[data-axis^="y"]').forEach(label => label.classList.add('pbt-row-source'));
+      $('heatLegend').classList.add('pbt-faded');
+      $('matrixCaption').classList.add('pbt-faded');
+    }, 1550);
+    schedulePbt(() => setVisible('pbtPayoffLabel', true), 2650);
+    schedulePbt(() => {
+      setVisible('pbtMetaSolver', true);
+      setVisible('pbtPayoffArrow', true);
+    }, 3050);
+    schedulePbt(() => {
+      setVisible('pbtSolverArrow', true);
+      setVisible('pbtSampleLabel', true);
+      setVisible('pbtProbability', true);
+      document.querySelectorAll('#pbtProbability .pbt-probability-bar').forEach((bar, index) => {
+        schedulePbt(() => bar.classList.add('shown'), index * 90);
+      });
+    }, 3650);
+    schedulePbt(() => setVisible('pbtSampleArrow', true), 4650);
+  }
+
+  function clearFxpTimers() {
+    fxpTimers.forEach(timer => window.clearTimeout(timer));
+    fxpTimers = [];
+  }
+
+  function scheduleFxp(callback, delay) {
+    const timer = window.setTimeout(() => {
+      fxpTimers = fxpTimers.filter(item => item !== timer);
+      callback();
+    }, delay);
+    fxpTimers.push(timer);
+    return timer;
+  }
+
+  function resetFxpScene() {
+    clearFxpTimers();
+    ['fxpMainFrame','fxpJointFrame','fxpTitle','fxpLowerMatch','fxpMainPool','fxpCounterPool','fxpTrainingCard','fxpArrowLayer'].forEach(id => {
+      const el = $(id);
+      el.classList.remove('visible');
+      el.classList.add('hidden');
+    });
+    ['fxpMainSampleLabel','fxpCounterSampleLabel','fxpSampleLabel','fxpOpponentSampleLabel','fxpSelfPlayLabel','fxpMainPlayLabel'].forEach(id => {
+      const el = $(id);
+      if (el) el.classList.remove('visible');
+    });
+    $('fxpCounterTokens').replaceChildren();
+    $('fxpMainTokens').replaceChildren();
+    $('fxpCounterSource').classList.remove('sent');
+    document.querySelectorAll('#fxpMainProbability .fxp-probability-bar, #fxpCounterProbability .fxp-probability-bar').forEach(bar => bar.classList.remove('shown', 'final-pass'));
+    $('fxpExploitArrow')?.classList.remove('visible');
+    $('fxpMainSampleArrow').classList.remove('visible');
+    $('fxpSelfPlayArc').classList.remove('visible');
+    $('fxpOpponentArrow').classList.remove('visible');
+    $('fxpTravelToken').classList.remove('visible');
+    $('fxpCounterMotion').setAttribute('begin', 'indefinite');
+    setFxpProbabilityBars(fxpInitialMainProbabilities, fxpInitialCounterProbabilities, 170);
+    setFxpTopLayout(false);
+    $('pbtTitle').textContent = 'Fictitious self-play';
+  }
+
+  function finishPbtScene() {
+    resetPbtScene();
+    setVisible('pbtArrowLayer', true);
+    ['pbtMetaSolver','pbtPayoffLabel','pbtPayoffArrow','pbtSolverArrow','pbtPoolFrame','pbtSampleLabel','pbtProbability','pbtTitle'].forEach(id => setVisible(id, true));
+    $('pbtMovingLabels').replaceChildren();
+    preparePbtLabels();
+    $('pbtMovingLabels').querySelectorAll('.pbt-moving-label').forEach((label, index) => {
+      const source = $('heatmapAxes').querySelector('[data-axis="x' + index + '"]');
+      const x = Number(source.getAttribute('x'));
+      const y = Number(source.getAttribute('y'));
+      label.setAttribute('transform', 'translate(' + ([900,1012,1124,1236][index] - x) + ' ' + (675 - y) + ')');
+      label.classList.add('flying');
+    });
+    $('heatmapAxes').querySelectorAll('[data-axis^="x"]').forEach(label => label.classList.add('pbt-axis-source'));
+    $('heatmapAxes').querySelectorAll('[data-axis^="y"]').forEach(label => label.classList.add('pbt-row-source'));
+    $('heatmap').classList.add('pbt-positioned');
+    $('heatmapCells').classList.add('shrunk');
+    $('heatLegend').classList.add('pbt-faded');
+    $('matrixCaption').classList.add('pbt-faded');
+    document.querySelectorAll('#pbtProbability .pbt-probability-bar').forEach(bar => bar.classList.add('shown'));
+    setVisible('pbtSampleArrow', true);
+  }
+
+  function startFxpSequence() {
+    clearFxpTimers();
+    fxpOpponentReady = false;
+    $('pbtTitle').textContent = 'Fictitious self-play';
+    $('pbtTitle').classList.remove('visible');
+    $('pbtTitle').classList.add('hidden');
+    setVisible('simulationBox', false);
+    setVisible('pbtLayer', false);
+    resetPbtScene();
+    setVisible('pbtLayer', false);
+    setFxpTopNotation();
+    setFxpLowerNotation();
+    setFxpProbabilityBars(fxpInitialMainProbabilities, fxpInitialCounterProbabilities, 170);
+    setVisible('pbtSampleArrow', false);
+    setVisible('fxpArrowLayer', true);
+    $('fxpCounterTokens').replaceChildren();
+    $('fxpMainTokens').replaceChildren();
+    $('fxpCounterSource').classList.remove('sent');
+    $('fxpCounterMotion').setAttribute('begin', 'indefinite');
+
+    const mainTokens = [930, 1035, 1140, 1245].map((x, index) => mainPolicyToken($('fxpMainTokens'), index + 1, x, 650));
+    const counterTokens = [360, 465, 570, 675].map((x, index) => counterPolicyToken($('fxpCounterTokens'), index + 1, x, 650));
+
+    // FXP begins with the counter matchup, then recomputes the main sample.
+    scheduleFxp(() => setVisible('fxpLowerMatch', true), 120);
+    scheduleFxp(() => {
+      $('fxpSelfPlayArc').classList.add('visible');
+      $('fxpSelfPlayLabel').classList.add('visible');
+      $('fxpMainPlayLabel').classList.add('visible');
+    }, 430);
+    scheduleFxp(() => setVisible('fxpMainPool', true), 620);
+    mainTokens.forEach((token, index) => scheduleFxp(() => token.classList.add('visible'), 790 + index * 85));
+    document.querySelectorAll('#fxpMainProbability .fxp-probability-bar').forEach((bar, index) => {
+      scheduleFxp(() => bar.classList.add('shown'), 1120 + index * 75);
+    });
+    // Frame the main pool before sending its sample to the counter opponent.
+    scheduleFxp(() => setVisible('fxpMainFrame', true), 1480);
+    scheduleFxp(() => {
+      $('fxpMainSampleArrow').classList.add('visible');
+      $('fxpSampleLabel').classList.add('visible');
+    }, 1660);
+    // The counter population appears only after the sampling handoff finishes.
+    scheduleFxp(() => setVisible('fxpCounterPool', true), 2320);
+    counterTokens.forEach((token, index) => scheduleFxp(() => token.classList.add('visible'), 2480 + index * 85));
+    // Once both populations are complete, frame them together and recompute both distributions.
+    scheduleFxp(() => setVisible('fxpJointFrame', true), 2920);
+    scheduleFxp(() => setVisible('fxpTitle', true), 3040);
+    scheduleFxp(() => {
+      document.querySelectorAll('#fxpMainProbability .fxp-probability-bar, #fxpCounterProbability .fxp-probability-bar')
+        .forEach(bar => { bar.classList.remove('shown'); bar.classList.add('final-pass'); });
+      setFxpProbabilityBars(fxpJointProbabilities.slice(0, 4), fxpJointProbabilities.slice(4), 220);
+    }, 3180);
+    const finalBars = [
+      ...document.querySelectorAll('#fxpMainProbability .fxp-probability-bar'),
+      ...document.querySelectorAll('#fxpCounterProbability .fxp-probability-bar')
+    ];
+    finalBars.forEach((bar, index) => scheduleFxp(() => bar.classList.add('shown'), 3320 + index * 75));
+    scheduleFxp(() => {
+      $('fxpOpponentArrow').classList.add('visible');
+      $('fxpOpponentSampleLabel').classList.add('visible');
+    }, 3980);
+    scheduleFxp(() => { fxpOpponentReady = true; }, 4300);
+  }
+
+  const oursPolicyOrder = [
+    { pool:'M', number:1 },
+    { pool:'M', number:2 },
+    { pool:'C', number:1 },
+    { pool:'M', number:3 }
+  ];
+  const oursDominanceMatrix = [
+    [.50, .58, .45, .32],
+    [.42, .50, .55, .30],
+    [.48, .45, .50, .24],
+    [.68, .70, .76, .50]
+  ];
+  const oursCompactIndices = [0, 1, 3];
+  const oursProbabilities = [.58, .24, .18];
+  const oursBalancedProbabilities = [.52, .24, .24];
+  const oursProbabilityLabels = ['π_M^1', 'π_M^2', 'π_M^3'];
+
+  function clearOursTimers() {
+    oursTimers.forEach(timer => window.clearTimeout(timer));
+    oursTimers = [];
+  }
+
+  function scheduleOurs(callback, delay) {
+    const timer = window.setTimeout(() => {
+      oursTimers = oursTimers.filter(item => item !== timer);
+      callback();
+    }, delay);
+    oursTimers.push(timer);
+    return timer;
+  }
+
+  function appendPolicyNotation(parent, x, y, subscript, superscript, size = 30) {
+    const group = node('g', { class:'math' });
+    group.append(node('text', { x:x - size * .38, y:y + size * .25, 'font-size':size }, PI));
+    if (subscript) group.append(node('text', { x:x + size * .15, y:y + size * .32, 'font-size':size * .36, 'font-style':'normal' }, subscript));
+    if (superscript) group.append(node('text', { x:x + size * .15, y:y - size * .2, 'font-size':size * .45, 'font-style':'normal', 'font-weight':'700' }, superscript));
+    parent.append(group);
+    return group;
+  }
+
+  function setOursTopNotation() {
+    policyNotation($('oursMainPolicyGlyph'), 282, 210, 'M', 't+1', 42);
+    policyNotation($('oursCounterPolicyGlyph'), 1300, 210, 'C', 't+1', 42);
+  }
+
+  function oursPolicyToken(parent, pool, number, x, y) {
+    const group = node('g', { class:'ours-token', 'data-policy':pool + number });
+    group.append(node('rect', { x:x - 39, y:y - 21, width:78, height:42, rx:8, fill:pool === 'M' ? '#dce9f4' : '#f6e7b5', stroke:pool === 'M' ? '#66829e' : '#a88027' }));
+    appendPolicyNotation(group, x, y + 1, pool, String(number), 25);
+    parent.append(group);
+    return group;
+  }
+
+  function setOursTokens() {
+    const main = $('oursMainPoolTokens');
+    const counter = $('oursCounterPoolTokens');
+    main.replaceChildren();
+    counter.replaceChildren();
+    [690, 770, 850, 930].forEach((x, index) => oursPolicyToken(main, 'M', index + 1, x, 222));
+    [690, 770, 850, 930].forEach((x, index) => oursPolicyToken(counter, 'C', index + 1, x, 357));
+  }
+
+  function setOursHeatLegend() {
+    const legend = $('oursHeatLegend');
+    legend.replaceChildren();
+    legend.append(node('rect', { x:650, y:614, width:22, height:146, rx:4, fill:'url(#winRateScaleVertical)' }));
+    text(legend, 682, 629, '1', 'ours-heat-legend-label', 'start');
+    text(legend, 682, 758, '0', 'ours-heat-legend-label', 'start');
+    text(legend, 644, 596, 'winrate', 'ours-heat-legend-title', 'middle');
+  }
+
+  function oursHeatColor(value) {
+    return winRateHeat(value);
+  }
+
+  function drawOursHeatmap(size = 4, animateCells = false) {
+    const grid = $('oursHeatmapGrid');
+    const axes = $('oursHeatmapAxes');
+    const indices = size === 4 ? [0, 1, 2, 3] : oursCompactIndices;
+    const left = 268;
+    const top = 618;
+    const cell = size === 4 ? 43 : 52;
+    grid.replaceChildren();
+    axes.replaceChildren();
+    grid.classList.toggle('compact', size === 3);
+    axes.classList.toggle('compact', size === 3);
+    indices.forEach((sourceRow, row) => {
+      indices.forEach((sourceCol, col) => {
+        const value = oursDominanceMatrix[sourceRow][sourceCol];
+        const rect = node('rect', {
+          x:left + col * cell,
+          y:top + row * cell,
+          width:cell - 2,
+          height:cell - 2,
+          rx:3,
+          fill:oursHeatColor(value),
+          class:'ours-heat-cell ' + (sourceRow === 3 ? 'dominance-m ' : '') + (sourceRow === 2 ? 'dominance-c ' : '') + (animateCells ? 'reveal' : 'static'),
+          'data-source-row':sourceRow,
+          'data-source-col':sourceCol
+        });
+        if (animateCells) rect.style.setProperty('--ours-cell-delay', ((row * size + col) * 42) + 'ms');
+        grid.append(rect);
+      });
+    });
+    indices.forEach((sourceIndex, index) => {
+      const entry = oursPolicyOrder[sourceIndex];
+      const x = left + index * cell + (cell - 2) / 2;
+      const y = top + index * cell + cell * .7;
+      const xLabel = node('g', { class:'ours-axis-label', 'data-axis-role':'x', 'data-source-index':sourceIndex });
+      appendPolicyNotation(xLabel, x, top - 15, entry.pool, String(entry.number), 24);
+      axes.append(xLabel);
+      const yLabel = node('g', { class:'ours-axis-label', 'data-axis-role':'y', 'data-source-index':sourceIndex });
+      appendPolicyNotation(yLabel, left - 27, y, entry.pool, String(entry.number), 24);
+      axes.append(yLabel);
+    });
+    setOursHeatLegend();
+    const cIndex = indices.indexOf(2);
+    const mIndex = indices.indexOf(3);
+    const cY = top + Math.max(0, cIndex) * cell;
+    const mY = top + Math.max(0, mIndex) * cell;
+    const width = cell * size - 8;
+    $('oursDominanceCFrame').setAttribute('x', String(left - 8));
+    $('oursDominanceCFrame').setAttribute('y', String(cY - 4));
+    $('oursDominanceCFrame').setAttribute('width', String(width + 16));
+    $('oursDominanceCFrame').setAttribute('height', String(cell + 8));
+    $('oursDominanceMFrame').setAttribute('x', String(left - 8));
+    $('oursDominanceMFrame').setAttribute('y', String(mY - 4));
+    $('oursDominanceMFrame').setAttribute('width', String(width + 16));
+    $('oursDominanceMFrame').setAttribute('height', String(cell + 8));
+    $('oursDominanceArrow').setAttribute('d', 'M' + (left + width + 22) + ' ' + (mY + cell / 2) + ' C' + (left + width + 88) + ' ' + (mY + cell / 2) + ' ' + (left + width + 88) + ' ' + (cY + cell / 2) + ' ' + (left + width + 142) + ' ' + (cY + cell / 2));
+    $('oursDominanceLabel').setAttribute('x', String(left + width + 180));
+    $('oursDominanceLabel').setAttribute('y', String((mY + cY) / 2 + cell / 2 + 7));
+    $('oursPruneStrikeRow').setAttribute('x1', String(left - 12));
+    $('oursPruneStrikeRow').setAttribute('x2', String(left + width + 10));
+    $('oursPruneStrikeRow').setAttribute('y1', String(cY + cell / 2));
+    $('oursPruneStrikeRow').setAttribute('y2', String(cY + cell / 2));
+    $('oursPruneStrikeCol').setAttribute('x1', String(left + cIndex * cell + cell / 2));
+    $('oursPruneStrikeCol').setAttribute('x2', String(left + cIndex * cell + cell / 2));
+    $('oursPruneStrikeCol').setAttribute('y1', String(top - 10));
+    $('oursPruneStrikeCol').setAttribute('y2', String(top + cell * size + 8));
+  }
+
+  function drawOursProbabilityBars(values) {
+    const group = $('oursProbabilityBars');
+    group.replaceChildren();
+    const baseline = 760;
+    const scale = 210;
+    const xs = [875, 1055, 1235];
+    values.forEach((probability, index) => {
+      const height = Math.max(12, Math.round(probability * scale));
+      const rect = node('rect', {
+        x:xs[index], y:baseline - height, width:72, height,
+        rx:7, class:'ours-probability-bar', 'data-index':index, 'data-probability':probability.toFixed(2)
+      });
+      group.append(rect);
+      text(group, xs[index] + 36, baseline - height - 12, probability.toFixed(2), 'ours-probability-label');
+      text(group, xs[index] + 36, 797, oursProbabilityLabels[index], 'ours-probability-label');
+    });
+    $('oursFloorLine').setAttribute('y1', '710');
+    $('oursFloorLine').setAttribute('y2', '710');
+    $('oursFloorValue').setAttribute('y', '704');
+    $('oursFloorValue').textContent = 'floor = 0.24';
+  }
+
+  function setOursBars(values, targetClass = '') {
+    const baseline = 760;
+    const scale = 210;
+    document.querySelectorAll('#oursProbabilityBars .ours-probability-bar').forEach((bar, index) => {
+      const probability = values[index];
+      const height = Math.max(12, Math.round(probability * scale));
+      bar.setAttribute('height', String(height));
+      bar.setAttribute('y', String(baseline - height));
+      bar.setAttribute('data-probability', probability.toFixed(2));
+      if (targetClass) bar.classList.add(targetClass);
+      const label = bar.nextElementSibling;
+      if (label) {
+        label.textContent = probability.toFixed(2);
+        label.setAttribute('y', String(baseline - height - 12));
+      }
+    });
+  }
+
+  function resetOursScene() {
+    clearOursTimers();
+    const layer = $('oursLayer');
+    layer.classList.remove('ours-ready', 'floor-mode');
+    setVisible('oursLayer', false);
+    $('oursMainPolicyGlyph').replaceChildren();
+    $('oursCounterPolicyGlyph').replaceChildren();
+    $('oursMainPoolTokens').replaceChildren();
+    $('oursCounterPoolTokens').replaceChildren();
+    $('oursHeatmapGrid').replaceChildren();
+    $('oursHeatmapAxes').replaceChildren();
+    $('oursProbabilityBars').replaceChildren();
+    $('oursHeatmapGrid').classList.remove('compact', 'compacting');
+    $('oursHeatmapAxes').classList.remove('compact');
+    ['oursDominanceMFrame','oursDominanceCFrame','oursDominanceArrow','oursDominanceLabel','oursPruneStrikeRow','oursPruneStrikeCol','oursFloorLine','oursFloorValue','oursBalancedLabel'].forEach(id => {
+      $(id).classList.remove('visible');
+    });
+    $('oursMainPruneState').textContent = 'strictly dominated prune';
+  }
+
+  function prepareOursScene(compact = false) {
+    const layer = $('oursLayer');
+    setVisible('oursLayer', true);
+    layer.classList.add('ours-ready');
+    setOursTopNotation();
+    setOursTokens();
+    drawOursHeatmap(compact ? 3 : 4, !compact);
+    drawOursProbabilityBars(oursProbabilities);
+    document.querySelectorAll('#oursMainPoolTokens .ours-token, #oursCounterPoolTokens .ours-token').forEach((token, index) => {
+      scheduleOurs(() => token.classList.add('visible'), 170 + (index % 4) * 75);
+    });
+  }
+
+  function startOursPruneSequence() {
+    resetOursScene();
+    prepareOursScene(false);
+    scheduleOurs(() => {
+      $('oursDominanceMFrame').classList.add('visible');
+      $('oursDominanceCFrame').classList.add('visible');
+    }, 1080);
+    scheduleOurs(() => {
+      $('oursDominanceArrow').classList.add('visible');
+      $('oursDominanceLabel').classList.add('visible');
+    }, 1520);
+    scheduleOurs(() => {
+      document.querySelectorAll('#oursHeatmapGrid .ours-heat-cell[data-source-row="3"]').forEach(cell => cell.classList.add('dominance-m'));
+      document.querySelectorAll('#oursHeatmapGrid .ours-heat-cell[data-source-row="2"]').forEach(cell => cell.classList.add('dominance-c'));
+    }, 1840);
+    scheduleOurs(() => {
+      $('oursPruneStrikeRow').classList.add('visible');
+      $('oursPruneStrikeCol').classList.add('visible');
+    }, 2470);
+    scheduleOurs(() => {
+      document.querySelectorAll('#oursHeatmapGrid .ours-heat-cell[data-source-row="2"], #oursHeatmapGrid .ours-heat-cell[data-source-col="2"]').forEach(cell => cell.classList.add('pruned'));
+      document.querySelectorAll('#oursHeatmapAxes [data-source-index="2"]').forEach(label => label.classList.add('pruned'));
+      $('oursDominanceMFrame').classList.remove('visible');
+      $('oursDominanceCFrame').classList.remove('visible');
+      $('oursDominanceArrow').classList.remove('visible');
+      $('oursDominanceLabel').classList.remove('visible');
+      $('oursPruneStrikeRow').classList.remove('visible');
+      $('oursPruneStrikeCol').classList.remove('visible');
+      $('oursMainPruneState').textContent = 'π_C^1 removed';
+    }, 3190);
+    scheduleOurs(() => {
+      $('oursHeatmapGrid').classList.add('compacting');
+      $('oursHeatmapAxes').classList.add('compacting');
+      scheduleOurs(() => {
+        drawOursHeatmap(3, true);
+        $('oursHeatmapGrid').classList.remove('compacting');
+        $('oursHeatmapAxes').classList.remove('compacting');
+      }, 280);
+    }, 3740);
+    scheduleOurs(() => {
+      $('oursMainPruneState').textContent = '3 undominated policies remain';
+    }, 4560);
+  }
+
+  function finishOursPruneScene() {
+    clearOursTimers();
+    resetOursScene();
+    prepareOursScene(true);
+    $('oursMainPruneState').textContent = '3 undominated policies remain';
+  }
+
+  function startOursFloorSequence(previousId) {
+    if (previousId !== 'prune' || !$('oursHeatmapGrid').classList.contains('compact')) finishOursPruneScene();
+    clearOursTimers();
+    setVisible('oursLayer', true);
+    $('oursLayer').classList.add('ours-ready', 'floor-mode');
+    $('oursBalancedLabel').classList.remove('visible');
+    $('oursFloorLine').classList.remove('visible');
+    $('oursFloorValue').classList.remove('visible');
+    document.querySelectorAll('#oursProbabilityBars .ours-probability-bar').forEach(bar => bar.classList.remove('visible', 'floor-target'));
+    drawOursProbabilityBars(oursProbabilities);
+    document.querySelectorAll('#oursMainPoolTokens .ours-token, #oursCounterPoolTokens .ours-token').forEach(token => token.classList.add('visible'));
+    scheduleOurs(() => {
+      document.querySelectorAll('#oursProbabilityBars .ours-probability-bar').forEach((bar, index) => scheduleOurs(() => bar.classList.add('visible'), index * 130));
+    }, 280);
+    scheduleOurs(() => {
+      $('oursFloorLine').classList.add('visible');
+      $('oursFloorValue').classList.add('visible');
+    }, 920);
+    scheduleOurs(() => {
+      setOursBars(oursBalancedProbabilities, 'floor-target');
+    }, 1450);
+    scheduleOurs(() => {
+      $('oursBalancedLabel').classList.add('visible');
+      $('oursMainPruneState').textContent = 'balanced sample';
+    }, 2650);
+  }
+
+  function startOursSequence(id, previousId) {
+    if (id === 'prune') startOursPruneSequence();
+    else startOursFloorSequence(previousId);
+  }
+
+  function schedule(callback, delay) {
+    const timer = window.setTimeout(() => {
+      sequenceTimers = sequenceTimers.filter(item => item !== timer);
+      callback();
+    }, delay);
+    sequenceTimers.push(timer);
+    return timer;
+  }
+
+  function setReveal(id, shown) {
+    const el = $(id);
+    if (el) el.classList.toggle('shown', shown);
+  }
+
+  function resetTopReveal() {
+    clearRevealTimer();
+    clearSequenceTimers();
+    ['mainTitle','trainedBlock','matchBlock','opponentBlock','trainingMeta'].forEach(id => setReveal(id, false));
+    setVisible('copyToken', false);
+    $('copyTokenMotion').setAttribute('begin', 'indefinite');
+  }
+
+  function revealStartScene() {
+    resetTopReveal();
+    revealTimer = schedule(() => {
+      setReveal('trainedBlock', true);
+      revealTimer = schedule(() => {
+        setReveal('matchBlock', true);
+        revealTimer = schedule(() => {
+          setReveal('opponentBlock', true);
+          setReveal('mainTitle', true);
+          revealTimer = schedule(() => setReveal('trainingMeta', true), 260);
+        }, 260);
+      }, 380);
+    }, 250);
+  }
+
+  function animateCopyToken() {
+    const token = $('copyToken');
+    if (!token) return;
+    setVisible('copyToken', true);
+    const motion = $('copyTokenMotion');
+    motion.setAttribute('begin', '0s');
+    motion.beginElement();
+    // Keep the arrived token visible long enough to read the handoff even
+    // when the browser is busy decoding the surrounding SVG/video assets.
+    schedule(() => setVisible('copyToken', false), 1000);
+  }
+
+  function showCycleDetails(revealInSequence = true) {
+    const videoFrame = $('spinnerVideoFrame');
+    const top = $('leaderTop');
+    const bottom = $('leaderBottom');
+    const target = $('spinnerTarget');
+    const note = $('cycleNote');
+    [top, bottom, target, note].forEach(el => el?.classList.remove('visible'));
+    videoFrame.classList.remove('visible');
+    if (!revealInSequence) {
+      videoFrame.classList.add('visible');
+      top.classList.add('visible');
+      bottom.classList.add('visible');
+      target.classList.add('visible');
+      note.classList.add('visible');
+      return;
+    }
+    // Let the highlighted pi4 row finish its emphasis before drawing the leaders.
+    schedule(() => {
+      top.classList.add('visible');
+      bottom.classList.add('visible');
+      schedule(() => {
+        videoFrame.classList.add('visible');
+        schedule(() => {
+          target.classList.add('visible');
+          note.classList.add('visible');
+        }, 520);
+      }, 680);
+    }, 2650);
+  }
+
+  function render(force = false) {
+    const id = stateAt(current);
+    const stateChanged = force || lastRendered !== current;
+    const pbt = id === 'pbt';
+    const fxp = id === 'fxp';
+    const ours = id === 'prune' || id === 'floor';
+    if (stateChanged) {
+      const compact = !pbt && !fxp && !ours;
+      $('stage').setAttribute('viewBox', compact ? '245 36 1110 710' : '0 0 1600 900');
+      document.querySelector('.recording-frame').style.aspectRatio = compact ? '1110 / 710' : '16 / 9';
+    }
+    if (stateChanged && !fxp) fxpOpponentReady = false;
+    const trainNumber = pbt ? 4 : id === 'start' || id === 'trainPi2' ? 1 : id === 'pi2' || id === 'trainPi3' ? 2 : id === 'pi3' || id === 'trainPi4' ? 3 : 4;
+    const opponentNumber = id === 'start' || id === 'trainPi2' ? 1 : id === 'pi2' || id === 'trainPi3' ? 2 : 3;
+    const training = id === 'trainPi2' || id === 'trainPi3' || id === 'trainPi4';
+    const simSize = ours ? 0 : pbt || fxp ? 4 : id === 'start' || id === 'trainPi2' ? 0 : id === 'pi2' || id === 'trainPi3' ? 2 : id === 'pi3' || id === 'trainPi4' ? 3 : 4;
+    const finalState = id === 'pi4' || id === 'cycle' || id === 'inPractice' || id === 'complete' || pbt || fxp;
+    const practice = id === 'inPractice' || id === 'complete';
+    const cycle = id === 'cycle' || id === 'inPractice' || id === 'complete';
+    const copyState = id === 'pi2' || id === 'pi3';
+    const colorProgress = training ? Math.min(1, Math.max(0, elapsed / steps[current].duration)) : id === 'start' ? 0 : 1;
+    // The bar and the training step share one clock, so completion immediately
+    // hands off to the copy animation without an empty pause at 100%.
+    const progress = colorProgress;
+    const targetNumber = training ? (id === 'trainPi2' ? 2 : id === 'trainPi3' ? 3 : 4) : trainNumber;
+    const previousColor = policyColors[Math.max(1, targetNumber - 1)];
+    const trainColor = training ? mixColor(previousColor, policyColors[targetNumber], colorProgress) : policyColors[targetNumber];
+    const opponentColor = copyState ? policyColors[targetNumber] : policyColors[opponentNumber];
+
+    if (fxp) setFxpTopNotation();
+    else if (pbt) setPbtTopNotation();
+    else {
+      cardPolicy('trainPolicyGlyph', targetNumber);
+      cardPolicy('opponentPolicyGlyph', opponentNumber);
+    }
+    setCardColor('trainCard', trainColor);
+    setCardColor('opponentCard', opponentColor);
+    $('progressFill').setAttribute('width', String(pbt ? 0 : 110 * progress));
+    $('progressLabel').textContent = id === 'start' ? 'Ready to train ' + PI + '2' : training ? ('Training ' + PI + (id === 'trainPi2' ? 2 : id === 'trainPi3' ? 3 : 4) + '...') : 'Training complete';
+    // Once the evidence is visible, keep the simulation (including its title)
+    // hidden on every animation tick as well as when seeking manually.
+    const evidenceVisible = practice && $('practiceContent').classList.contains('visible');
+    setVisible('simulationBox', simSize > 0 && !fxp && !evidenceVisible);
+    if (!practice) {
+      clearPracticeRevealTimer();
+      setVisible('practicePanel', false);
+      setVisible('practiceContent', false);
+      $('practicePanel').classList.remove('practice-ready');
+    } else {
+      // Keep the simulation heatmap visible during the two-second evidence delay.
+      setVisible('practicePanel', true);
+    }
+    setVisible('cycleDetails', cycle);
+    setVisible('overlayLayer', cycle);
+    setVisible('pbtLayer', pbt);
+    setVisible('pbtArrowLayer', pbt);
+    setVisible('fxpLayer', fxp);
+    setVisible('fxpArrowLayer', fxp);
+    setVisible('oursLayer', ours);
+    if (stateChanged && !ours) {
+      drawHeatmap(simSize || 2, finalState, simSize > 0 && !practice, simSize > 0);
+      ensurePracticeScale();
+    }
+    setVisible('copyCurve', copyState);
+    setVisible('copyLabel', copyState);
+    if (stateChanged) {
+      const previousId = lastRendered < 0 ? '' : stateAt(lastRendered);
+      if (ours) {
+        resetTopReveal();
+        setVisible('simulationBox', false);
+        setVisible('cycleDetails', false);
+        setVisible('overlayLayer', false);
+        setVisible('pbtLayer', false);
+        setVisible('pbtArrowLayer', false);
+        setVisible('fxpLayer', false);
+        setVisible('fxpArrowLayer', false);
+        startOursSequence(id, previousId);
+      } else {
+        resetOursScene();
+        if (pbt) resetFxpScene();
+        else if (fxp) {
+          if (previousId !== 'pbt') finishPbtScene();
+          resetFxpScene();
+        } else {
+          resetFxpScene();
+          resetPbtScene();
+        }
+        resetTopReveal();
+        if (id === 'start') revealStartScene();
+        else ['mainTitle','trainedBlock','matchBlock','opponentBlock','trainingMeta'].forEach(item => setReveal(item, true));
+        if (fxp) setReveal('trainingMeta', false);
+        if (copyState) animateCopyToken();
+        ['leaderTop','leaderBottom','cycleNote','spinnerTarget'].forEach(item => $(item)?.classList.remove('visible'));
+        $('spinnerVideoFrame').classList.remove('visible');
+        if (id === 'cycle') showCycleDetails(true);
+        else if (practice) showCycleDetails(false);
+        if (practice && !$('practiceContent').classList.contains('visible') && practiceRevealTimer === null) {
+          practiceRevealTimer = window.setTimeout(() => {
+            practiceRevealTimer = null;
+            $('practicePanel').classList.add('practice-ready');
+            setVisible('practicePanel', true);
+            setVisible('practiceContent', true);
+            setVisible('simulationBox', false);
+          }, 2000);
+        }
+        if (pbt) startPbtSequence();
+        if (fxp) {
+          setVisible('fxpLayer', true);
+          setVisible('fxpArrowLayer', true);
+          startFxpSequence();
+        }
+      }
+    }
+    if (stateChanged) {
+      const row = $('rowHighlight');
+      if (row) {
+        row.classList.remove('flash');
+        row.style.opacity = '0';
+        if (id === 'cycle') {
+          schedule(() => {
+            row.style.opacity = '1';
+            row.classList.add('flash');
+          }, 220);
+        }
+      }
+    }
+    $('timeline').value = current;
+    $('stepCount').textContent = current + ' / ' + (steps.length - 1);
+    $('liveRegion').textContent = steps[current].title;
+    controls();
+    lastRendered = current;
+  }
+
+  function controls() {
+    $('prevBtn').disabled = current === 0;
+    $('nextBtn').disabled = current === steps.length - 1;
+    $('playIcon').setAttribute('d', playing ? 'M7 4 V16 M13 4 V16' : 'M6 4 L15 10 L6 16 Z');
+    $('playBtn').setAttribute('aria-label', playing ? 'Pause' : current === steps.length - 1 ? 'Replay' : 'Play');
+  }
+
+  function stop() {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    lastTime = null;
+  }
+
+  const urlParams = new URLSearchParams(location.search);
+  const spOnly = urlParams.get('mode') === 'sp';
+  if (spOnly) {
+    const fxpStart = steps.findIndex(step => step.id === 'pbt');
+    if (fxpStart >= 0) steps.splice(fxpStart);
+  }
+  // Stop after the complete self-play cycle; the later FXP* frames belong to the next section.
+  const maxPlaybackIndex = spOnly ? indexOf('complete') : steps.length - 1;
+  let evidenceSent = false;
+  function tick(time) {
+    frame = null;
+    if (!playing) return;
+    if (lastTime === null) lastTime = time;
+    elapsed += Math.min(100, time - lastTime) * speed;
+    lastTime = time;
+    render();
+    if (spOnly && current >= 8 && !evidenceSent && window.parent !== window) {
+      evidenceSent = true;
+      window.parent.postMessage({type:'selfplay-evidence-ready'}, '*');
+    }
+    if (elapsed >= steps[current].duration) {
+      if (current < maxPlaybackIndex) {
+        current += 1;
+        elapsed = 0;
+        render(true);
+      } else {
+        playing = false;
+        lastTime = null;
+        controls();
+        return;
+      }
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
+  function seek(index) {
+    stop();
+    playing = false;
+    current = Math.max(0, Math.min(steps.length - 1, index));
+    elapsed = 0;
+    render(true);
+  }
+
+  $('prevBtn').onclick = () => seek(current - 1);
+  $('nextBtn').onclick = () => seek(current + 1);
+  $('resetBtn').onclick = () => seek(0);
+  $('timeline').oninput = () => seek(+$('timeline').value);
+  $('playBtn').onclick = () => {
+    if (playing) {
+      playing = false;
+      stop();
+    } else {
+      if (current === steps.length - 1) current = 0;
+      elapsed = 0;
+      playing = true;
+      lastTime = null;
+      render(true);
+      frame = requestAnimationFrame(tick);
+    }
+    controls();
+  };
+  document.querySelectorAll('.speed').forEach(button => button.onclick = () => {
+    speed = +button.dataset.speed;
+    document.querySelectorAll('.speed').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+  });
+
+  $('timeline').max = steps.length - 1;
+  const requested = new URLSearchParams(location.search).get('step');
+  const requestedIndex = indexOf(requested);
+  const numeric = Number(requested);
+  seek(requestedIndex >= 0 ? requestedIndex : Number.isInteger(numeric) ? numeric : 0);
+  if (spOnly) { playing = true; lastTime = null; frame = requestAnimationFrame(tick); }
+  window.selfPlayModel = Object.freeze({
+    steps,
+    matrix: { pi2:[[.5,.28],[.72,.5]], pi3:[[.5,.27,.19],[.73,.5,.32],[.81,.68,.5]], pi4:[[.5,.27,.19,.64],[.73,.5,.32,.58],[.81,.68,.5,.24],[.36,.42,.76,.5]] },
+    policies: ['π1','π2','π3','π4']
+  });
+})();
+</script>
+<script>
+(() => {
+  const page = document.querySelector('.page');
+  const controls = document.querySelector('.frame-controls');
+  document.querySelector('.progress-panel').prepend(controls);
+  let hostFrame;
+  try {
+    if (!/\/(?:index\.html|balanced_population\.html)?$/.test(window.parent.location.pathname)) return;
+    hostFrame = window.frameElement;
+  } catch { return; }
+  const host = hostFrame?.closest('.frame-wrap');
+  if (!host) return;
+  document.documentElement.classList.add('is-readable-embed');
+  const hostDocument = host.ownerDocument;
+  host.setAttribute('data-readable-animation', '');
+  if (!hostDocument.getElementById('readable-animation-embeds')) {
+    const style = hostDocument.createElement('style');
+    style.id = 'readable-animation-embeds';
+    style.textContent = `
+      .frame-wrap[data-readable-animation] { padding:0; opacity:1; background:transparent; border:1px solid rgba(218,239,230,.35); border-radius:13px; transform-origin:center; transition:transform .32s cubic-bezier(.2,.75,.25,1),box-shadow .32s ease,border-color .32s ease; box-shadow:0 8px 24px rgba(0,0,0,.16); }
+      .frame-wrap[data-readable-animation] iframe { display:block; width:100%; border-radius:12px; }
+      .frame-wrap[data-readable-animation]::after { border-radius:inherit; }
+      .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { z-index:5; border-color:rgba(224,255,238,.95); box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 26px rgba(195,244,215,.28),0 0 64px rgba(118,215,208,.2),0 18px 42px rgba(0,0,0,.3); }
+      .selfplay-grid[data-readable-selfplay] { grid-template-columns:minmax(0,2.5fr) minmax(240px,1fr); gap:18px; }
+      .selfplay-grid[data-readable-selfplay] > .frame-wrap { padding:0; }
+      .selfplay-grid[data-readable-selfplay] .evidence { height:auto; min-height:0; align-self:stretch; padding:8px; }
+      .selfplay-grid[data-readable-selfplay] .evidence img { width:100%; max-height:330px; margin:12px auto 8px; }
+      @media (hover:hover) and (pointer:fine) and (min-width:801px) { .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { transform:translateY(-3px) scale(1.025); } }
+      @media (max-width:800px) { .selfplay-grid[data-readable-selfplay] { grid-template-columns:minmax(0,1fr); } .selfplay-grid[data-readable-selfplay] .evidence img { width:min(100%,360px); } }
+      @media (prefers-reduced-motion:reduce) { .frame-wrap[data-readable-animation] { transition:none; } .frame-wrap[data-readable-animation]:is(:hover,:focus-within) { transform:none; } }
+    `;
+    hostDocument.head.append(style);
+  }
+  if (hostFrame.id === 'spFrame') host.closest('.selfplay-grid')?.setAttribute('data-readable-selfplay', '');
+  const events = new AbortController();
+  const syncSpotlight = () => document.documentElement.classList.toggle('is-spotlit', host.matches(':hover,:focus-within'));
+  ['pointerenter', 'pointerleave', 'focusin', 'focusout'].forEach(event => host.addEventListener(event, syncSpotlight, { signal:events.signal }));
+  syncSpotlight();
+  const fitFrame = () => {
+    const height = Math.ceil(page.getBoundingClientRect().height);
+    if (height > 0 && hostFrame.style.height !== height + 'px') hostFrame.style.height = height + 'px';
+  };
+  const observer = new ResizeObserver(fitFrame);
+  observer.observe(page);
+  fitFrame();
+  window.addEventListener('pagehide', () => { events.abort(); observer.disconnect(); }, { once:true });
+})();
+</script>
+</body>
+</html>

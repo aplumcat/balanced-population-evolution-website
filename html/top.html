@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spin 2.0 — Game Geometry</title>
+<style>
+  :root{
+    --ink:#141414;
+    --muted:#676767;
+    --rule:#d9d9d9;
+    --grid:#ececec;
+    --paper:#ffffff;
+    --page:#f3f3f3;
+    --pink:#c41478;
+    --pink2:#df4a9c;
+    --pink-soft:#faedf5;
+    --gray:#a8a8a8;
+    --gray-dark:#5f6368;
+    --blue:#315a86;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+
+  body{
+    background:var(--page);
+    color:var(--ink);
+    font-family:"Times New Roman", Times, serif;
+    padding:18px;
+  }
+
+  button,input{font:inherit}
+
+  .figure{
+    width:min(1500px,100%);
+    margin:0 auto;
+    background:var(--paper);
+    border:1px solid #dadada;
+    box-shadow:0 12px 34px rgba(0,0,0,.08);
+  }
+
+  .figure-header{
+    min-height:70px;
+    padding:12px 22px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:18px;
+    border-bottom:1px solid var(--rule);
+  }
+
+  .figure-title{
+    min-width:0;
+  }
+
+  .figure-title h1{
+    margin:0;
+    font-size:25px;
+    line-height:1.05;
+    font-weight:700;
+    letter-spacing:.005em;
+  }
+
+  .figure-title p{
+    margin:5px 0 0;
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.25;
+  }
+
+  .controls{
+    display:flex;
+    align-items:center;
+    gap:9px;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+  }
+
+  .controls button{
+    height:34px;
+    padding:0 13px;
+    border:1px solid #222;
+    background:#222;
+    color:white;
+    cursor:pointer;
+    font-size:14px;
+    line-height:1;
+  }
+
+  .controls button.secondary{
+    background:white;
+    color:#222;
+  }
+
+  .speed{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    color:#555;
+    font-size:13px;
+    white-space:nowrap;
+  }
+
+  .speed input{
+    width:106px;
+    accent-color:var(--pink);
+  }
+
+
+  .axis-toggle{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    color:#444;
+    font-size:13px;
+    white-space:nowrap;
+    cursor:pointer;
+    user-select:none;
+  }
+
+  .axis-toggle input{
+    position:absolute;
+    opacity:0;
+    pointer-events:none;
+  }
+
+  .switch{
+    width:34px;
+    height:18px;
+    border:1px solid #8a8a8a;
+    background:#fff;
+    position:relative;
+    display:inline-block;
+    transition:background .18s ease,border-color .18s ease;
+  }
+
+  .switch::after{
+    content:"";
+    width:12px;
+    height:12px;
+    position:absolute;
+    left:2px;
+    top:2px;
+    background:#777;
+    transition:transform .18s ease,background .18s ease;
+  }
+
+  .axis-toggle input:checked + .switch{
+    background:#222;
+    border-color:#222;
+  }
+
+  .axis-toggle input:checked + .switch::after{
+    transform:translateX(16px);
+    background:#fff;
+  }
+
+  .main-grid{
+    display:grid;
+    grid-template-columns:minmax(600px,1.25fr) minmax(430px,.75fr);
+    min-height:720px;
+  }
+
+  .panel{
+    min-width:0;
+    position:relative;
+    background:white;
+  }
+
+  .panel + .panel{
+    border-left:1px solid var(--rule);
+  }
+
+  .panel-head{
+    position:relative;
+    z-index:3;
+    padding:18px 22px 8px;
+    background:white;
+  }
+
+  .panel-head h2{
+    margin:0;
+    font-size:25px;
+    line-height:1;
+    font-weight:700;
+  }
+
+  .panel-head p{
+    margin:6px 0 0;
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.25;
+  }
+
+  .geometry-wrap{
+    position:relative;
+    height:635px;
+  }
+
+  #geometryCanvas{
+    width:100%;
+    height:100%;
+    display:block;
+    cursor:grab;
+    touch-action:none;
+    background:white;
+  }
+
+  #geometryCanvas:active{cursor:grabbing}
+
+  .drag-hint{
+    position:absolute;
+    right:16px;
+    bottom:13px;
+    padding:4px 7px;
+    color:#777;
+    background:rgba(255,255,255,.88);
+    border:1px solid #e2e2e2;
+    font-size:12px;
+    pointer-events:none;
+  }
+
+
+  .geometry-taxonomy{
+    position:absolute;
+    z-index:4;
+    left:15px;
+    top:0;
+    bottom:0;
+    /* width is set dynamically in JS to exactly reach the top's left edge */
+    pointer-events:none;
+    color:#222;
+  }
+
+  .taxon{
+    position:absolute;
+    left:0;
+    width:100%;
+    padding-right:18px;
+    text-align:right;
+    font-size:15px;
+    line-height:1.08;
+    font-weight:700;
+  }
+
+  .taxon .bracket{
+    position:absolute;
+    right:0;
+    top:0;
+    width:11px;
+    height:100%;
+    border-left:2px solid #171717;
+  }
+
+  .taxon .bracket::before,
+  .taxon .bracket::after{
+    content:"";
+    position:absolute;
+    left:-2px;
+    width:10px;
+    height:2px;
+    background:#171717;
+  }
+
+  .taxon .bracket::before{top:0}
+  .taxon .bracket::after{bottom:0}
+
+  .taxon.nash{
+    top:104px;
+    min-height:21px;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+  }
+
+  .taxon.fade{
+    top:145px;
+    height:203px;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+  }
+
+  .taxon.extreme{
+    top:360px;
+    height:119px;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+  }
+
+  .taxon.lose{
+    top:492px;
+    height:70px;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+  }
+
+  .taxon.cycles{
+    left:8px;
+    bottom:7px;
+    width:172px;
+    padding:0;
+    text-align:center;
+    line-height:1.02;
+  }
+
+  @media (max-width:700px){
+    .geometry-taxonomy{
+      left:8px;
+      width:155px;
+    }
+    .taxon{
+      width:155px;
+      padding-right:16px;
+      font-size:13px;
+    }
+    .taxon.cycles{
+      width:145px;
+      left:0;
+    }
+  }
+
+  .profile-panel{
+    display:flex;
+    flex-direction:column;
+  }
+
+  .profile-annotation{
+    margin:3px 22px 4px;
+    padding:10px 12px;
+    border-left:4px solid var(--pink);
+    background:#fcf4fa;
+    font-size:17px;
+    line-height:1.08;
+  }
+
+  .profile-annotation strong{
+    color:var(--pink);
+    font-weight:700;
+  }
+
+  .profile-wrap{
+    flex:1;
+    min-height:0;
+    padding:8px 15px 14px 10px;
+  }
+
+  #profileSvg{
+    width:100%;
+    height:100%;
+    min-height:500px;
+    display:block;
+    overflow:hidden;
+  }
+
+  .caption{
+    padding:10px 22px 12px;
+    border-top:1px solid var(--rule);
+    color:#505050;
+    font-size:13px;
+    line-height:1.35;
+  }
+
+  .caption b{color:#151515}
+
+  @media (max-width:1050px){
+    body{padding:0}
+    .figure{
+      width:100%;
+      border-left:0;
+      border-right:0;
+      box-shadow:none;
+    }
+    .main-grid{
+      grid-template-columns:1fr;
+    }
+    .panel + .panel{
+      border-left:0;
+      border-top:1px solid var(--rule);
+    }
+    .geometry-wrap{
+      height:620px;
+    }
+    .profile-wrap{
+      height:600px;
+      flex:none;
+    }
+  }
+
+  @media (max-width:650px){
+    .figure-header{
+      align-items:flex-start;
+      flex-direction:column;
+    }
+    .controls{
+      justify-content:flex-start;
+    }
+    .figure-title h1,.panel-head h2{font-size:22px}
+    .geometry-wrap{height:540px}
+    .profile-wrap{height:540px;padding-left:4px;padding-right:8px}
+  }
+</style>
+<style>
+  html,body,.figure,.panel,.panel-head { background:transparent !important; color:#e7eeeb; }
+  body { padding:0; }
+  .figure { border-color:rgba(160,210,195,.28); box-shadow:none; }
+  .figure-header,.panel + .panel { border-color:rgba(160,210,195,.25); }
+  .panel-head p,.figure-title p,.caption { color:#a4b2ad; }
+  .panel-head h2,.figure-title h1,.caption b { color:#edf5f0; }
+  .taxon .bracket { border-color:#bdcec8; }
+  .taxon .bracket::before,.taxon .bracket::after { background:#bdcec8; }
+  .geometry-taxonomy,.taxon { color:#e0eae5 !important; }
+  .profile-wrap path { stroke:#aebfba; }
+  .profile-wrap path[stroke="#c41478"] { stroke:#e47ab8; }
+  .speed { display:none !important; }
+  .profile-annotation { background:rgba(196,20,120,.12); }
+  .profile-wrap { opacity:.9; }
+  .profile-panel svg { opacity:.35; transition:opacity .4s ease; }
+  .profile-panel:hover svg { opacity:1; }
+  .profile-panel.profile-playing svg { opacity:1; }
+  #geometryCanvas { background:transparent !important; }
+  .profile-wrap line { stroke:#78908a !important; }
+  .profile-wrap rect { fill:transparent !important; }
+  .profile-wrap path.profile-curve { stroke-dasharray:var(--profile-length) var(--profile-length); stroke-dashoffset:var(--profile-length); }
+  .profile-panel.profile-playing .profile-wrap path.profile-curve { animation:drawProfile 1.07s linear .2s forwards; }
+  .profile-wrap line.profile-axis { stroke-dasharray:var(--axis-length) var(--axis-length); stroke-dashoffset:var(--axis-length); }
+  .profile-panel.profile-playing .profile-wrap line.profile-axis { animation:drawAxis .5s ease forwards; }
+  .profile-panel:hover .profile-wrap text { opacity:1; }
+  .profile-panel.profile-playing .profile-wrap text { opacity:1; }
+  .figure-header { display:none !important; }
+  .panel-head { display:none !important; }
+  .panel-head h2 { display:none; }
+  .panel-head p { margin-top:0; }
+  .profile-wrap text { fill:#dce8e3 !important; opacity:.45; transition:opacity .4s ease; }
+  @keyframes drawProfile { to { stroke-dashoffset:0; } }
+  @keyframes drawAxis { to { stroke-dashoffset:0; } }
+</style>
+<style id="web-version-theme">
+  html,body,.figure,.figure-header,.panel,.panel-head,.geometry-wrap,.profile-panel,.profile-wrap,#geometryCanvas,#profileSvg { background:transparent !important; }
+  .profile-wrap rect { fill:transparent !important; }
+  /* The self-play inset uses the same transparent geometry renderer. */
+  html.selfplay-embed,html.selfplay-embed body { width:100%; height:100%; overflow:hidden; }
+  .selfplay-embed .figure { width:100%; height:100%; border:0; box-shadow:none; }
+  .selfplay-embed .main-grid { display:block; min-height:0; height:100%; }
+  .selfplay-embed .main-grid > .panel:first-child,.selfplay-embed .geometry-wrap { width:100%; height:100%; }
+  .selfplay-embed .profile-panel,.selfplay-embed .caption { display:none; }
+  .selfplay-embed .geometry-taxonomy { left:8px; }
+  .selfplay-embed .geometry-taxonomy,.selfplay-embed .taxon { color:#111 !important; text-shadow:none; }
+  .selfplay-embed .taxon { width:100%; padding-right:12px; font-size:calc(13px * var(--inset-scale,1)); }
+  .selfplay-embed .taxon .bracket { width:8px; border-color:#1d2930; border-left-width:1px; }
+  .selfplay-embed .taxon .bracket::before,.selfplay-embed .taxon .bracket::after { left:-1px; width:7px; height:1px; background:#1d2930; }
+  .selfplay-embed .taxon.cycles { left:0; bottom:6px; padding:0; }
+</style>
+</head>
+<body>
+<main class="figure">
+  <header class="figure-header">
+    <div class="figure-title">
+      <h1>Non-transitive game geometry</h1>
+      <p>Interactive geometry and its matched two-dimensional game profile.</p>
+    </div>
+
+    <div class="controls" aria-label="Animation controls">
+      <button id="toggleBtn" type="button">Pause</button>
+      <button id="resetBtn" class="secondary" type="button">Reset view</button>
+      <label class="axis-toggle" title="Keep the spinning axis vertical">
+        <input id="axisLock" type="checkbox" checked>
+        <span class="switch" aria-hidden="true"></span>
+        <span>Keep axis vertical</span>
+      </label>
+      <label class="speed">
+        Spin speed
+        <input id="speed" type="range" min="0" max="100" value="58" aria-label="Spin speed">
+      </label>
+    </div>
+  </header>
+
+  <section class="main-grid">
+    <article class="panel">
+      <div class="panel-head">
+        <h2>Game geometry</h2>
+        <p>Vertical position is the transitive dimension; radial extent represents non-transitive cyclic dimensions.</p>
+      </div>
+      <div class="geometry-wrap">
+        <canvas id="geometryCanvas" aria-label="Rotating three-dimensional game geometry"></canvas>
+
+        <div class="geometry-taxonomy" aria-hidden="true">
+          <div class="taxon nash">
+            <span>Nash of the game</span>
+            <i class="bracket"></i>
+          </div>
+          <div class="taxon fade">
+            <span>Non-transitivity<br>gradually disappears</span>
+            <i class="bracket"></i>
+          </div>
+          <div class="taxon extreme">
+            <span>Extremely<br>non-transitive</span>
+            <i class="bracket"></i>
+          </div>
+          <div class="taxon lose">
+            <span>Agents trying<br>to lose</span>
+            <i class="bracket"></i>
+          </div>
+          <div class="taxon cycles">Non-transitive<br>cyclic dimensions</div>
+        </div>
+
+      </div>
+    </article>
+
+    <article class="panel profile-panel">
+      <div class="panel-head">
+        <h2>Game profile</h2>
+        <p>The curve is the exact generating profile of the surface shown at left.</p>
+      </div>
+
+      <div class="profile-annotation">
+        <strong>Nash of the game</strong><br>
+        Non-transitivity gradually disappears as the profile approaches the narrow upper tip.
+      </div>
+
+      <div class="profile-wrap">
+        <svg id="profileSvg" viewBox="0 0 520 560" role="img"
+             aria-label="Game profile with transitive and non-transitive dimensions"></svg>
+      </div>
+    </article>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  const selfplayEmbed = new URLSearchParams(location.search).get('mode') === 'selfplay';
+  document.documentElement.classList.toggle('selfplay-embed', selfplayEmbed);
+  const canvas = document.getElementById("geometryCanvas");
+  const ctx = canvas.getContext("2d");
+  const svg = document.getElementById("profileSvg");
+  const toggleBtn = document.getElementById("toggleBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const speedInput = document.getElementById("speed");
+  const axisLock = document.getElementById("axisLock");
+  const dragHint = document.getElementById("dragHint");
+  const taxonomyEl = document.querySelector(".geometry-taxonomy");
+
+  /*
+    One source of truth for both panels.
+    y = transitive coordinate, bottom -> top
+    r = non-transitive / cyclic radial extent
+  */
+  const profile = [
+    {y:-3.00,r:0.035},
+    {y:-2.78,r:0.090},
+    {y:-2.55,r:0.170},
+    {y:-2.32,r:0.260},
+    {y:-2.10,r:0.390},
+    {y:-1.92,r:0.590},
+
+    {y:-1.78,r:0.940},
+    {y:-1.63,r:1.360},
+    {y:-1.47,r:1.820},
+    {y:-1.30,r:2.120},
+    {y:-1.10,r:2.270},
+    {y:-0.90,r:2.210},
+    {y:-0.69,r:1.950},
+    {y:-0.49,r:1.550},
+    {y:-0.30,r:1.050},
+
+    {y:-0.12,r:0.650},
+    {y: 0.04,r:0.470},
+    {y: 0.23,r:0.400},
+    {y: 0.56,r:0.340},
+    {y: 0.96,r:0.290},
+    {y: 1.41,r:0.240},
+    {y: 1.92,r:0.190},
+    {y: 2.46,r:0.150},
+    {y: 2.98,r:0.112},
+    {y: 3.42,r:0.080},
+    {y: 3.72,r:0.045}
+  ];
+
+  const bandBottom = -1.78;
+  const bandTop = -0.30;
+
+  let width = 800;
+  let height = 620;
+  let dpr = 1;
+
+  let running = true;
+  let keepAxisVertical = true;
+  let spin = 0;
+  let precession = 0.18;
+  let viewYaw = -0.30;
+  let viewPitch = 0.13;
+  let last = performance.now();
+
+  let dragging = false;
+  let dragX = 0;
+  let dragY = 0;
+
+  function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = Math.max(selfplayEmbed ? 1 : 320, rect.width);
+    height = Math.max(selfplayEmbed ? 1 : 420, rect.height);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Pin taxonomy width so its bracket lands exactly at the top's left silhouette edge.
+    const focal = Math.min(width, height) * 1.02;
+    const camera = 10.6;
+    const rMaxTop = Math.max(...profile.map(p => p.r)); // 2.27
+    const centerX = width >= 680 ? width * 0.61 : width * 0.59;
+    const leftEdge = centerX - focal * rMaxTop / Math.max(3.0, camera - rMaxTop);
+    const leftOffset = selfplayEmbed ? 8 : 15;
+    const gap = 8;
+    const taxW = Math.max(80, leftEdge - leftOffset - gap);
+    taxonomyEl.style.width = taxW + "px";
+    if (selfplayEmbed) {
+      const scale = Math.min(width / 390, height / 370);
+      document.documentElement.style.setProperty('--inset-scale', String(scale));
+      const atY = y => height * .555 - focal * y / camera;
+      const topY = atY(profile[profile.length - 1].y);
+      const upperBand = atY(bandTop);
+      const lowerBand = atY(bandBottom);
+      const bottomY = atY(profile[0].y);
+      const ranges = {
+        nash:[topY - 12 * scale,24 * scale],
+        fade:[topY + 18 * scale,upperBand - topY - 24 * scale],
+        extreme:[upperBand,lowerBand - upperBand],
+        lose:[lowerBand + 6 * scale,bottomY - lowerBand - 6 * scale]
+      };
+      Object.entries(ranges).forEach(([name,[top,height]]) => {
+        const label = taxonomyEl.querySelector('.' + name);
+        Object.assign(label.style,{top:top + 'px',height:height + 'px',minHeight:'0',bottom:'auto'});
+      });
+    }
+  }
+
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  function rotateY(p, a){
+    const c = Math.cos(a), s = Math.sin(a);
+    return {x:c*p.x + s*p.z, y:p.y, z:-s*p.x + c*p.z};
+  }
+
+  function rotateX(p, a){
+    const c = Math.cos(a), s = Math.sin(a);
+    return {x:p.x, y:c*p.y - s*p.z, z:s*p.y + c*p.z};
+  }
+
+  function rotateZ(p, a){
+    const c = Math.cos(a), s = Math.sin(a);
+    return {x:c*p.x - s*p.y, y:s*p.x + c*p.y, z:p.z};
+  }
+
+  function transformPoint(p){
+    let q = rotateY(p, spin);
+
+    if(keepAxisVertical){
+      // Spin around the vertical transitive axis only.
+      // Horizontal view rotation is allowed, but the projected axis remains vertical.
+      q = rotateY(q, viewYaw);
+      return q;
+    }
+
+    // Free-axis mode: show a small physical tilt/precession and allow full view rotation.
+    q = rotateZ(q, 0.115 + Math.sin(precession * 0.65) * 0.018);
+    q = rotateY(q, precession * 0.22);
+    q = rotateX(q, viewPitch);
+    q = rotateY(q, viewYaw);
+    return q;
+  }
+
+  function project(p){
+    const camera = 10.6;
+    const focal = Math.min(width, height) * 1.02;
+    const depth = Math.max(3.0, camera - p.z);
+    const centerX = width >= 680 ? width * 0.61 : width * 0.59;
+    return {
+      x: centerX + focal * p.x / depth,
+      y: height * 0.555 - focal * p.y / depth,
+      z: p.z
+    };
+  }
+
+  function colorForY(y){
+    // Base palette inherited from the original spin.html.
+    if(y >= bandBottom && y <= bandTop) return [188, 26, 113];
+    if(y < bandBottom) return [53, 62, 73];
+    return [183, 190, 198];
+  }
+
+  function shade(rgb, amount){
+    const ambient = 16;
+    return `rgb(${rgb.map(v =>
+      Math.max(0, Math.min(255, Math.round(v * amount + ambient * (1 - amount))))
+    ).join(",")})`;
+  }
+
+  function radiusAt(y){
+    if(y <= profile[0].y) return profile[0].r;
+    if(y >= profile[profile.length - 1].y) return profile[profile.length - 1].r;
+
+    for(let i = 0; i < profile.length - 1; i++){
+      const a = profile[i], b = profile[i + 1];
+      if(y >= a.y && y <= b.y){
+        const t = (y - a.y) / (b.y - a.y);
+        return a.r + (b.r - a.r) * t;
+      }
+    }
+    return 0;
+  }
+
+  function drawReferencePlane(){
+    const cx = width >= 680 ? width * 0.61 : width * 0.59;
+    const cy = height * 0.89;
+
+    // Match the actual projected screen radius of the widest ring (r=2.27 at y=-1.10).
+    const focal = Math.min(width, height) * 1.02;
+    const camera = 10.6;
+    const rMax3d = Math.max(...profile.map(p => p.r));
+    const maxR = focal * rMax3d / Math.max(3.0, camera - rMax3d) * 0.65;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, .25);
+
+    ctx.strokeStyle = "rgba(190,220,210,.16)";
+    ctx.lineWidth = 1;
+
+    for(let rr = maxR * .25; rr <= maxR; rr += maxR * .18){
+      ctx.beginPath();
+      ctx.arc(0, 0, rr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for(let a = 0; a < Math.PI * 2; a += Math.PI / 8){
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * maxR * 1.02, Math.sin(a) * maxR * 1.02);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = "rgba(210,235,225,.68)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, maxR * 1.03, maxR * 1.03, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+
+  }
+
+  function drawAxis(){
+    const p0 = project(transformPoint({x:0, y:-3.20, z:0}));
+    const p1 = project(transformPoint({x:0, y:4.02, z:0}));
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(210,235,225,.75)";
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+    ctx.fillStyle = "#dce8e3";
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p1.x - 11 * Math.cos(angle - .45), p1.y - 11 * Math.sin(angle - .45));
+    ctx.lineTo(p1.x - 11 * Math.cos(angle + .45), p1.y - 11 * Math.sin(angle + .45));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    const lx = Math.min(width - 26, p1.x + 30);
+    const ly = Math.max(125, p1.y + 105);
+    ctx.translate(lx, ly);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = "#bdcec8";
+    ctx.font = '700 14px "Times New Roman", Times, serif';
+    ctx.textAlign = "center";
+    ctx.restore();
+  }
+
+  function drawSurface(){
+    const segments = 104;
+    const rings = profile.map(row => {
+      const ring = [];
+      for(let i = 0; i < segments; i++){
+        const theta = i / segments * Math.PI * 2;
+        const p = transformPoint({
+          x: row.r * Math.cos(theta),
+          y: row.y,
+          z: row.r * Math.sin(theta)
+        });
+        ring.push(project(p));
+      }
+      return ring;
+    });
+
+    const light = {x:-.52, y:.68, z:.75};
+    const L = Math.hypot(light.x, light.y, light.z);
+    light.x /= L; light.y /= L; light.z /= L;
+
+    const faces = [];
+
+    for(let row = 0; row < profile.length - 1; row++){
+      const a0 = profile[row];
+      const a1 = profile[row + 1];
+
+      const dr = a1.r - a0.r;
+      const dy = a1.y - a0.y;
+      const nLen = Math.max(.0001, Math.hypot(dy, dr));
+      const midY = (a0.y + a1.y) * .5;
+      const base = colorForY(midY);
+
+      for(let col = 0; col < segments; col++){
+        const next = (col + 1) % segments;
+        const theta = (col + .5) / segments * Math.PI * 2;
+
+        let normal = {
+          x: Math.cos(theta) * dy / nLen,
+          y: -dr / nLen,
+          z: Math.sin(theta) * dy / nLen
+        };
+        normal = transformPoint(normal);
+
+        const diffuse = Math.max(0,
+          normal.x * light.x +
+          normal.y * light.y +
+          normal.z * light.z
+        );
+
+        const specular = Math.pow(Math.max(0, normal.z), 22) * .42;
+
+        // Smooth shading only — no artificial stripe pattern.
+        let amount = (.46 + diffuse * .58 + specular);
+
+        amount = Math.max(.31, Math.min(1.22, amount));
+
+        const A = rings[row][col];
+        const B = rings[row][next];
+        const C = rings[row + 1][next];
+        const D = rings[row + 1][col];
+
+        faces.push({
+          z:(A.z + B.z + C.z + D.z) / 4,
+          A,B,C,D,
+          fill:shade(base, amount)
+        });
+      }
+    }
+
+    faces.sort((a,b) => a.z - b.z);
+
+    for(const f of faces){
+      ctx.beginPath();
+      ctx.moveTo(f.A.x, f.A.y);
+      ctx.lineTo(f.B.x, f.B.y);
+      ctx.lineTo(f.C.x, f.C.y);
+      ctx.lineTo(f.D.x, f.D.y);
+      ctx.closePath();
+      ctx.fillStyle = f.fill;
+      ctx.fill();
+    }
+
+    for(const y of [bandBottom, bandTop]){
+      const r = radiusAt(y);
+      ctx.beginPath();
+      for(let i = 0; i <= segments; i++){
+        const theta = i / segments * Math.PI * 2;
+        const p = project(transformPoint({
+          x:r*Math.cos(theta), y, z:r*Math.sin(theta)
+        }));
+        if(i === 0) ctx.moveTo(p.x,p.y);
+        else ctx.lineTo(p.x,p.y);
+      }
+      ctx.strokeStyle = "rgba(255,255,255,.28)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // Dashed light-pink ring painted onto the top's surface.
+    // Dash/gap pattern is defined in 3D (by theta index) so it rotates with the spin.
+    // Back-facing points (view-space z < 0) are skipped — hidden by the surface.
+    {
+      const ringY = -0.55;
+      const ringR = radiusAt(ringY);
+
+      // 104 sample points; 13 dash+gap pairs of 4 points each = 52 dash, 52 gap.
+      const dashUnits = 13;
+      const ptsPerUnit = segments / (dashUnits * 2); // = 4
+
+      // Pre-compute projected points and front-facing flag.
+      const rpts = [];
+      for(let i = 0; i < segments; i++){
+        const theta = i / segments * Math.PI * 2;
+        const t = transformPoint({x: ringR * Math.cos(theta), y: ringY, z: ringR * Math.sin(theta)});
+        const p = project(t);
+        rpts.push({px: p.x, py: p.y, front: t.z >= 0});
+      }
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 240, 250, 0.92)";
+      ctx.lineWidth = 8.8;
+      ctx.lineCap = "butt";
+
+      // Draw only the "dash" half of each pair; skip if behind the surface.
+      for(let d = 0; d < dashUnits; d++){
+        const s = Math.round(d * 2 * ptsPerUnit);
+        const e = Math.round((d * 2 + 1) * ptsPerUnit);
+        ctx.beginPath();
+        let penDown = false;
+        for(let i = s; i <= e; i++){
+          const pt = rpts[i % segments];
+          if(!pt.front){ penDown = false; continue; }
+          if(!penDown){ ctx.moveTo(pt.px, pt.py); penDown = true; }
+          else ctx.lineTo(pt.px, pt.py);
+        }
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function drawFrame(){
+    ctx.clearRect(0,0,width,height);
+    drawReferencePlane();
+    drawAxis();
+    drawSurface();
+  }
+
+  function animationFrame(now){
+    const dt = Math.min(.045, (now - last) / 1000);
+    last = now;
+
+    if(running){
+      const s = 0.12;
+      spin += dt * 0.16;
+      precession += dt * (.14 + s * .58);
+    }
+
+    drawFrame();
+    requestAnimationFrame(animationFrame);
+  }
+
+  toggleBtn.addEventListener("click", () => {
+    running = !running;
+    toggleBtn.textContent = running ? "Pause" : "Play";
+  });
+
+  axisLock.addEventListener("change", () => {
+    keepAxisVertical = axisLock.checked;
+    if(keepAxisVertical){
+      viewPitch = 0;
+      dragHint.textContent = "Drag horizontally to rotate the view";
+    }else{
+      viewPitch = 0.13;
+      dragHint.textContent = "Drag to rotate the view";
+    }
+  });
+
+  resetBtn.addEventListener("click", () => {
+    spin = 0;
+    precession = .18;
+    viewYaw = -.30;
+    viewPitch = .13;
+  });
+
+  canvas.addEventListener("pointerdown", e => {
+    dragging = true;
+    dragX = e.clientX;
+    dragY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if(!dragging) return;
+    const dx = e.clientX - dragX;
+    const dy = e.clientY - dragY;
+    dragX = e.clientX;
+    dragY = e.clientY;
+
+    viewYaw += dx * .008;
+    if(!keepAxisVertical){
+      viewPitch = Math.max(-.48, Math.min(.48, viewPitch + dy * .006));
+    }
+  });
+
+  canvas.addEventListener("pointerup", () => dragging = false);
+  canvas.addEventListener("pointercancel", () => dragging = false);
+
+  /*
+    Right-hand game profile.
+    This is not an independent sketch: it uses profile[] directly.
+  */
+  const NS = "http://www.w3.org/2000/svg";
+
+  function node(name, attrs = {}){
+    const n = document.createElementNS(NS, name);
+    for(const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
+    return n;
+  }
+
+  function smoothPath(points){
+    if(points.length < 2) return "";
+    let d = `M ${points[0][0]} ${points[0][1]}`;
+
+    for(let i = 0; i < points.length - 1; i++){
+      const p0 = points[Math.max(0, i - 1)];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = points[Math.min(points.length - 1, i + 2)];
+
+      const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+      const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+      const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+
+      d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2[0]} ${p2[1]}`;
+    }
+    return d;
+  }
+
+  function renderProfile(){
+    svg.replaceChildren();
+
+    const W = 520;
+    const H = 560;
+
+    // Deliberately generous margins:
+    // axis labels remain inside the SVG and cannot collide with panel headings.
+    const m = {left:88, right:24, top:26, bottom:76};
+    const plotW = W - m.left - m.right;
+    const plotH = H - m.top - m.bottom;
+
+    const yMin = -3.08;
+    const yMax = 3.80;
+    const rMax = 2.35;
+
+    const X = r => m.left + (r / rMax) * plotW;
+    const Y = y => m.top + (yMax - y) / (yMax - yMin) * plotH;
+
+    const defs = node("defs");
+    const arrow = node("marker", {
+      id:"axisArrow",
+      viewBox:"0 0 10 10",
+      refX:"8",
+      refY:"5",
+      markerWidth:"6",
+      markerHeight:"6",
+      orient:"auto"
+    });
+    arrow.appendChild(node("path",{d:"M 0 0 L 10 5 L 0 10 z",fill:"#151515"}));
+    defs.appendChild(arrow);
+    svg.appendChild(defs);
+
+    // light grid
+    for(let i=1;i<5;i++){
+      const x = m.left + plotW * i / 5;
+      svg.appendChild(node("line",{
+        x1:x,y1:m.top,x2:x,y2:H-m.bottom,
+        stroke:"#ececec","stroke-width":"1"
+      }));
+    }
+
+    for(let i=1;i<6;i++){
+      const y = m.top + plotH * i / 6;
+      svg.appendChild(node("line",{
+        x1:m.left,y1:y,x2:W-m.right,y2:y,
+        stroke:"#ececec","stroke-width":"1"
+      }));
+    }
+
+    // non-transitive band
+    svg.appendChild(node("rect",{
+      x:m.left,
+      y:Y(bandTop),
+      width:plotW,
+      height:Y(bandBottom)-Y(bandTop),
+      fill:"#fae3ef"
+    }));
+
+    // axes
+    svg.appendChild(node("line",{
+      x1:m.left,y1:H-m.bottom,
+      x2:W-m.right+7,y2:H-m.bottom,
+      class:"profile-axis",
+      stroke:"#151515","stroke-width":"2",
+      "marker-end":"url(#axisArrow)"
+    }));
+
+    svg.appendChild(node("line",{
+      x1:m.left,y1:H-m.bottom,
+      x2:m.left,y2:m.top-7,
+      class:"profile-axis",
+      stroke:"#151515","stroke-width":"2",
+      "marker-end":"url(#axisArrow)"
+    }));
+
+    // Axis labels: centered in dedicated margins, never above the plotting area.
+    const xLabel = node("text",{
+      x:m.left + plotW/2,
+      y:H-22,
+      "text-anchor":"middle",
+      fill:"#333",
+      "font-size":"15",
+      "font-weight":"700",
+      "font-family":'"Times New Roman", Times, serif'
+    });
+    xLabel.textContent = "Non-transitive dimension";
+    svg.appendChild(xLabel);
+
+    const xSub = node("text",{
+      x:m.left + plotW/2,
+      y:H-6,
+      "text-anchor":"middle",
+      fill:"#666",
+      "font-size":"12",
+      "font-family":'"Times New Roman", Times, serif'
+    });
+    xSub.textContent = "e.g. cycle length or Nash-cluster size";
+    svg.appendChild(xSub);
+
+    const yLabel = node("text",{
+      x:24,
+      y:m.top + plotH/2,
+      "text-anchor":"middle",
+      fill:"#333",
+      "font-size":"15",
+      "font-weight":"700",
+      "font-family":'"Times New Roman", Times, serif',
+      transform:`rotate(-90 24 ${m.top + plotH/2})`
+    });
+    yLabel.textContent = "Transitive dimension";
+    svg.appendChild(yLabel);
+
+    const ySub = node("text",{
+      x:43,
+      y:m.top + plotH/2,
+      "text-anchor":"middle",
+      fill:"#666",
+      "font-size":"12",
+      "font-family":'"Times New Roman", Times, serif',
+      transform:`rotate(-90 43 ${m.top + plotH/2})`
+    });
+    ySub.textContent = "mean win rate or Nash cluster";
+    svg.appendChild(ySub);
+
+    const allPoints = profile.map(p => [X(p.r), Y(p.y)]);
+    const allPath = node("path",{
+      d:smoothPath(allPoints),
+      class:"profile-curve",
+      fill:"none",
+      stroke:"#6a7079",
+      "stroke-width":"5",
+      "stroke-linecap":"round",
+      "stroke-linejoin":"round"
+    });
+    svg.appendChild(allPath);
+
+    const bandPoints = profile
+      .filter(p => p.y >= bandBottom && p.y <= bandTop)
+      .map(p => [X(p.r),Y(p.y)]);
+
+    const bandPath = node("path",{
+      d:smoothPath(bandPoints),
+      fill:"none",
+      stroke:"#c41478",
+      "stroke-width":"7",
+      "stroke-linecap":"round",
+      "stroke-linejoin":"round"
+    });
+    svg.appendChild(bandPath);
+
+    // Semantic labels are positioned in unused plot space, with leaders.
+    function callout(label, anchorX, anchorY, textX, textY, color="#444", align="start"){
+      svg.appendChild(node("line",{
+        x1:anchorX,y1:anchorY,x2:textX,y2:textY-4,
+        stroke:"#a7a7a7","stroke-width":"1.2"
+      }));
+      const t = node("text",{
+        x:textX,
+        y:textY,
+        "text-anchor":align,
+        fill:color,
+        "font-size":"13",
+        "font-weight":"700",
+        "font-family":'"Times New Roman", Times, serif'
+      });
+      t.textContent = label;
+      svg.appendChild(t);
+    }
+
+    callout(
+      "Nash",
+      X(profile[profile.length-1].r), Y(profile[profile.length-1].y),
+      X(.48), Y(3.28)
+    );
+
+    callout(
+      "Extremely non-transitive",
+      X(2.27), Y(-1.10),
+      X(1.05), Y(-.78),
+      "#a31265"
+    );
+
+    callout(
+      "Agents trying to lose",
+      X(profile[0].r), Y(profile[0].y),
+      X(.45), Y(-2.60)
+    );
+
+    // band boundary ticks
+    for(const y of [bandTop, bandBottom]){
+      svg.appendChild(node("line",{
+        x1:m.left-5,y1:Y(y),x2:m.left+5,y2:Y(y),
+        stroke:"#555","stroke-width":"1"
+      }));
+    }
+  }
+
+  renderProfile();
+  const profilePanel=document.querySelector('.profile-panel');
+  const profileObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
+    if(!entry.isIntersecting)return;
+    const curve=svg.querySelector('.profile-curve');
+    const axes=[...svg.querySelectorAll('.profile-axis')];
+    const curveLength=curve.getTotalLength();
+    curve.style.setProperty('--profile-length',String(curveLength));
+    axes.forEach(axis=>axis.style.setProperty('--axis-length',String(axis.getTotalLength())));
+    profilePanel.classList.remove('profile-playing');
+    void curve.getBoundingClientRect();
+    profilePanel.classList.add('profile-playing');
+    profileObserver.disconnect();
+  }),{threshold:.3});
+  profileObserver.observe(profilePanel);
+  profilePanel.addEventListener('mouseenter',()=>{
+    const curve=svg.querySelector('.profile-curve');
+    profilePanel.classList.remove('profile-playing');
+    void curve.getBoundingClientRect();
+    profilePanel.classList.add('profile-playing');
+  });
+  requestAnimationFrame(animationFrame);
+})();
+</script>
+</body>
+</html>
