@@ -1,0 +1,32 @@
+.progress-panel :is(#prevBtn, #nextBtn, #resetBtn) {
+  color: #111;
+  background: #fff;
+  border-color: #b6c2c0;
+}
+
+.progress-panel :is(#prevBtn, #nextBtn, #resetBtn):enabled:hover {
+  background: #eef3f1;
+}
+
+.progress-panel #playBtn {
+  color: #fff;
+  background: #16252e;
+  border-color: #16252e;
+}
+
+.is-paired-embed .page {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 54px;
+  height: 100vh;
+}
+
+.is-paired-embed .recording-frame {
+  height: 100% !important;
+  max-width: none;
+  aspect-ratio: auto !important;
+}
+
+.is-paired-embed .progress-panel {
+  margin: 0;
+  min-height: 0;
+}

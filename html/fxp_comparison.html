@@ -231,6 +231,7 @@
   @media (max-width:540px) { .progress-panel { padding:8px; gap:7px; } .speed-group { display:none !important; } }
   @media (prefers-reduced-motion:reduce) { .page { transition:none; } }
 </style>
+  <link rel="stylesheet" href="animation-controls.css">
 </head>
 <body>
   <main class="page">
@@ -695,6 +696,11 @@
   const host = hostFrame?.closest('.frame-wrap');
   if (!host) return;
   document.documentElement.classList.add('is-readable-embed');
+  if (host.hasAttribute('data-paired-animation')) {
+    document.documentElement.classList.add('is-paired-embed');
+    document.getElementById('stage').setAttribute('preserveAspectRatio', 'xMidYMin meet');
+    return;
+  }
   const hostDocument = host.ownerDocument;
   host.setAttribute('data-readable-animation', '');
   if (!hostDocument.getElementById('readable-animation-embeds')) {

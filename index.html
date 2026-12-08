@@ -26,12 +26,27 @@
     .eyebrow { color:var(--green); font-size:12px; letter-spacing:.18em; text-transform:uppercase; font-weight:700; }
     h1 { font-size:clamp(1.85rem,4.1vw,4.7rem); line-height:1.04; letter-spacing:-.025em; margin:15px 0; max-width:1020px; text-transform:none; }
     .hero-title-line { display:block; white-space:nowrap; }
-    #spStepLabel { display:none; }
-    .switcher { justify-content:space-between; }
+    .hero-copy { pointer-events:auto; text-shadow:0 2px 18px rgba(0,0,0,.5); }
+    .project-authors { margin:22px 0 12px; font-size:clamp(1rem,1.4vw,1.2rem); font-weight:550; line-height:1.65; }
+    .author-row { display:flex; flex-wrap:wrap; gap:2px 20px; }
+    .author-name { white-space:nowrap; }
+    .project-authors sup,.project-affiliations sup { margin-left:3px; font-size:.65em; vertical-align:super; line-height:0; }
+    .project-affiliations { display:flex; flex-wrap:wrap; gap:4px 22px; max-width:1000px; color:#c5cfcb; font-size:1rem; line-height:1.5; }
+    .project-affiliations sup { margin:0 4px 0 0; color:var(--green); }
+    .affiliation { min-width:0; }
+    .affiliation:last-child { flex-basis:100%; }
     @media (max-width:1050px) { h1 { font-size:clamp(1.8rem,4.2vw,4rem); } }
     .hero-copy p { color:var(--muted); font-size:clamp(1rem,1.6vw,1.25rem); max-width:650px; margin:0; }
     section { padding:120px 0 30px; scroll-margin-top:70px; }
     .section-head { display:flex; gap:24px; align-items:flex-start; margin-bottom:34px; }
+    .resource-links { display:flex; justify-content:center; gap:10px; margin:0 0 22px 0; }
+    .resource-link { display:inline-flex; align-items:center; justify-content:center; min-width:108px; height:42px; padding:0 18px; border:1px solid #526866; border-radius:10px; color:var(--ink); background:rgba(255,255,255,.07); text-decoration:none; font-size:12px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; transition:background .2s ease,border-color .2s ease,transform .2s ease; }
+    .resource-link:hover { background:rgba(183,227,107,.18); border-color:var(--green); transform:translateY(-1px); }
+    .hero-resources { justify-content:flex-start; flex-wrap:wrap; margin:20px 0 16px; }
+    .hero-resources .resource-link { min-width:0; gap:6px; padding:0 16px; font-size:.9rem; font-family:inherit; text-transform:none; letter-spacing:.01em; text-shadow:none; }
+    .hero-resources .resource-link:focus-visible { outline:3px solid var(--green); outline-offset:4px; }
+    .hero-resources .resource-link:disabled { color:#929b9e; background:#171c1f; border-color:#3b464a; cursor:not-allowed; transform:none; box-shadow:none; }
+    .hero-resources .resource-link:disabled .soon { color:#818b90; font-weight:500; }
     .section-num { color:var(--green); font:700 12px/1 ui-monospace,monospace; letter-spacing:.15em; padding-top:10px; }
     h2 { font-size:clamp(2rem,4vw,4.2rem); line-height:1.02; letter-spacing:-.04em; margin:0; max-width:850px; }
     .dek { color:var(--muted); max-width:680px; margin:15px 0 0; font-size:1.04rem; }
@@ -41,14 +56,11 @@
     .caption { padding:16px 18px 19px; }
     .caption strong { display:block; font-size:1rem; }
     .caption span { display:block; color:var(--muted); font-size:.88rem; margin-top:4px; }
-    #curriculum .caption .tag { color:#000; }
     .grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
     .grid-3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
     .grid-4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; }
     .tag { display:inline-flex; color:#101510; background:var(--green); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; padding:5px 8px; margin-bottom:11px; }
     .tag-cyan { display:inline-flex; color:#0a1a1a; background:var(--cyan); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; padding:5px 8px; margin-bottom:11px; }
-    .callout { border-left:3px solid var(--orange); padding:18px 22px; background:#161718; color:#d9dfda; margin:24px 0; }
-    .callout b { color:var(--orange); }
     .frame-wrap { background:#0d1113; border:1px solid var(--line); padding:10px; }
     .frame-wrap iframe { width:100%; height:720px; border:0; display:block; background:transparent; }
     .frame-wrap.interactive { position:relative; transition:opacity .25s ease; opacity:.56; }
@@ -56,45 +68,6 @@
     .frame-wrap.interactive:hover { opacity:1; }
     .frame-wrap.interactive:after { content:""; position:absolute; inset:0; pointer-events:none; border:1px solid transparent; transition:border-color .25s ease; }
     .frame-wrap.interactive:hover:after { border-color:rgba(183,227,107,.55); }
-    .switcher { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:8px 0 12px; }
-    .switcher button { border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--ink); padding:9px 16px; cursor:pointer; border-radius:4px; font-size:14px; }
-    .switcher button:hover { background:rgba(183,227,107,.2); }
-    .switcher span { display:none; }
-    .selfplay-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:18px; align-items:start; padding-top:12px; }
-    .selfplay-grid > * { align-self:start; }
-    .selfplay-grid > .frame-wrap { padding:8px; }
-    .selfplay-grid > .frame-wrap iframe { height:500px; }
-    .selfplay-grid .evidence { display:flex; flex-direction:column; height:500px; box-sizing:border-box; padding:8px; }
-    .selfplay-grid .evidence .caption:first-child { padding:0 0 2px; }
-    .selfplay-grid .evidence img { width:72%; height:auto; max-height:350px; min-height:0; flex:0 1 auto; margin:-2px auto 0; aspect-ratio:639 / 519; padding:0; }
-    .selfplay-grid .evidence .caption { flex-shrink:0; }
-    .selfplay-grid .evidence .caption:last-child { padding:2px 4px 0; text-align:center; }
-    .selfplay-grid .evidence .caption:last-child span { margin-top:0; color:#c4cfcb; }
-    .selfplay-grid .type-line { color:var(--orange); }
-    .selfplay-grid .type-line .emphasis { font-weight:800; color:#ffb36f; }
-    .fxp-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start; }
-    .fxp-grid .frame-wrap iframe { height:auto; aspect-ratio:1000 / 620; }
-    .frame-wrap.comparison iframe { height:auto; aspect-ratio:1000 / 780; }
-    .fxp-support-layout { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; margin-top:24px; }
-    .fxp-support-layout .frame-wrap.comparison { width:100%; margin:0; }
-    .fxp-support-layout .results { width:100%; margin:0; }
-    .fxp-support-layout .results h2 { margin-top:0; }
-    .fxp-support-layout .result-row { grid-template-columns:1fr 1fr; }
-    .fxp-panel-title { color:var(--green); font-size:clamp(1.3rem,2.4vw,2rem); font-weight:800; letter-spacing:.08em; text-transform:uppercase; margin:0 0 10px; }
-    .evidence img { width:100%; aspect-ratio:1.15; object-fit:contain; display:block; background:transparent; padding:8px; }
-    .video-card.evidence { background:transparent; border-color:#2a3438; }
-    .results .video-card { background:transparent; border-color:#2a3438; }
-    .results { width:min(100%,1050px); margin:35px auto 0; }
-    .result-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:14px 0 24px; }
-    .result-item { min-width:0; }
-    .result-item video,.result-item img { display:block; width:100%; aspect-ratio:16/10; object-fit:contain; background:transparent; }
-    .type-line { font-size:1.22rem; line-height:1.55; }
-    .type-line span { opacity:0; display:inline; transform:translateY(7px); transition:opacity .35s ease,transform .35s ease; }
-    .delayed-type { opacity:0; }
-    .delayed-type.ready { opacity:1; }
-    .type-line.visible span { opacity:1; transform:none; }
-    .frame-label { display:flex; justify-content:space-between; gap:18px; padding:13px 5px 3px; color:var(--muted); font-size:.84rem; }
-    .frame-label b { color:var(--ink); }
     .metric-row { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:24px 0 6px; }
     .metric { border-top:2px solid var(--cyan); padding:12px 0; }
     .metric b { display:block; font-size:1.2rem; }
@@ -123,12 +96,69 @@
     .car-btn { flex:0 0 44px; height:44px; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--ink); border-radius:50%; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:2; transition:background .2s; }
     .car-btn:hover { background:rgba(183,227,107,.2); border-color:var(--green); }
     footer { border-top:1px solid var(--line); margin-top:100px; padding:34px 0 55px; color:var(--muted); font-size:.85rem; display:flex; justify-content:space-between; gap:20px; }
-    @media (max-width:800px) { .topbar { height:58px; padding:0 4vw; } .brand { display:none; } .nav { width:100%; justify-content:flex-start; } section { padding-top:88px; } .hero { padding-top:70px; min-height:94vh; } .hero-shade { padding:0 5vw 7vh; } .grid-2,.grid-3,.grid-4,.selfplay-grid,.fxp-grid,.fxp-support-layout,.hover-grid { grid-template-columns:1fr; } .frame-wrap iframe { height:560px; } .metric-row { grid-template-columns:1fr; } footer { display:block; } .hero-title-line { white-space:normal; } }
+    @media (max-width:800px) { .topbar { height:58px; padding:0 4vw; } .brand { display:none; } .nav { width:100%; justify-content:flex-start; } section { padding-top:88px; } .hero { padding-top:70px; min-height:94vh; } .hero-shade { padding:0 5vw 7vh; } .grid-2,.grid-3,.grid-4,.hover-grid { grid-template-columns:1fr; } .frame-wrap iframe { height:560px; } .metric-row { grid-template-columns:1fr; } footer { display:block; } .hero-title-line { white-space:normal; } }
+    @media (min-width:801px) { .hero { min-height:max(100vh,780px); } }
+    @media (max-width:800px) { .hero { min-height:max(94vh,760px); } .hero-video-wrap { grid-area:1 / 1; } .hero-shade { grid-area:1 / 1; position:relative; inset:auto; align-self:stretch; width:100%; min-width:0; padding-top:16px; } .project-authors { margin-top:18px; } .author-row { gap:3px 14px; } .project-affiliations { font-size:.9rem; gap:5px 14px; } .hero-resources { gap:8px; margin:18px 0 14px; } .hero-resources .resource-link { padding:0 6px; gap:4px; font-size:.875rem; } }
+    .hero-copy.show { animation:projectTitleIn .8s ease both; }
+    @keyframes projectTitleIn { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
+    @media (prefers-reduced-motion:reduce) { .hero-copy.show { animation:none; transition:none; } }
+    .story-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
+    .story-panel { min-width:0; }
+    .story-panel h3,.evidence-header h3,.method-subsection>h3,.objective h3 { font-size:clamp(1.25rem,2.1vw,1.7rem); line-height:1.2; margin:0 0 12px; letter-spacing:-.02em; }
+    .story-panel p,.geometry-copy p,.objective p,.evidence-header p,.method-subsection>p,.method-steps p,.geometry-more p { color:#b8c5c5; max-width:76ch; margin:0 0 16px; }
+    .geometry-grid { align-items:center; gap:clamp(22px,4vw,60px); }
+    .spiral-figure,.objective { margin:0; border:1px solid var(--line); border-radius:14px; background:var(--panel); }
+    .spiral-figure svg { display:block; width:100%; height:auto; }
+    .spiral-figure figcaption { padding:0 20px 18px; color:#b8c5c5; font-size:.925rem; }
+    .objective { padding:18px 20px; margin-top:22px; }
+    .objective h3 { font-size:1.15rem; }
+    .objective math { font-size:clamp(1rem,1.65vw,1.4rem); color:var(--cyan); margin:16px 0; }
+    .objective p { margin:0; font-size:.925rem; }
+    .geometry-more { margin-top:22px; }
+    .geometry-more h3 { font-size:clamp(1.25rem,2.1vw,1.7rem); margin:0 0 14px; }
+    .geometry-more p { margin-top:14px; }
+    .geometry-more a { color:var(--cyan); }
+    .failure { display:block; margin-top:6px; color:var(--orange); font-size:1rem; font-weight:600; letter-spacing:0; }
+    .animation-pair { --canvas-height:64%; }
+    .method-demos { --canvas-height:71.43%; }
+    .frame-wrap[data-paired-animation] { position:relative; overflow:hidden; opacity:1; padding:0; background:#fff; border-radius:13px; }
+    .frame-wrap[data-paired-animation]::before { content:""; display:block; padding-top:calc(var(--canvas-height) + 54px); }
+    .frame-wrap[data-paired-animation] iframe { position:absolute; inset:0; height:100%; }
+    .evidence-header { margin:38px 0 18px; }
+    .evidence-header p { margin-bottom:0; }
+    .evidence-header p + p { margin-top:12px; }
+    .evidence-card { margin:0; min-width:0; border-radius:12px; }
+    .evidence-card img { width:100%; height:auto; display:block; aspect-ratio:4 / 3; object-fit:contain; padding:12px; background:#0d1113; }
+    .evidence-card video { aspect-ratio:4 / 3; object-fit:contain; }
+    /* Match the wheeled pitch framing. The wider SP source contains baked-in side bars. */
+    .method-evidence :is(img, video) { aspect-ratio:531 / 338; }
+    .method-evidence video { object-fit:cover; object-position:center; }
+    .heatmap-grid .evidence-card img { aspect-ratio:3 / 2; }
+    .method-nav { display:flex; flex-wrap:wrap; gap:8px; }
+    .method-nav a { color:var(--cyan); text-decoration:none; border:1px solid #3a5556; border-radius:8px; padding:8px 14px; }
+    .method-nav a:hover,.method-nav a:focus-visible { background:#1d3233; }
+    .method-subsection { scroll-margin-top:86px; }
+    .method-steps { margin:22px 0; }
+    .method-steps>div { border-top:2px solid #75a3a5; padding-top:12px; }
+    .method-steps h4 { font-size:1.05rem; margin:0 0 5px; }
+    .method-steps p { margin:0; }
+    #hierarchical-low-level-policy { margin-top:50px; border-top:1px solid var(--line); }
+    @media (min-width:801px) {
+      #major-issue .story-panel { display:grid; grid-template-rows:subgrid; grid-row:span 3; gap:10px; align-items:start; }
+      #major-issue .story-panel h3,#major-issue .story-panel p { margin-bottom:0; }
+      .method-demos .story-panel { display:grid; grid-template-rows:subgrid; grid-row:span 2; align-items:start; gap:10px; }
+      .method-demos .story-panel h3 { margin-bottom:0; }
+    }
+    @media (max-width:800px) { .story-grid { grid-template-columns:minmax(0,1fr); } }
+    @media (max-width:640px) {
+      .section-head { flex-direction:column; gap:10px; }
+      #hierarchical-low-level-policy .hover-grid.cols-3 { grid-template-columns:minmax(0,1fr); }
+    }
   </style>
 </head>
 <body>
   <header class="topbar"><div class="brand">Multi-Agent Robot Soccer</div><nav class="nav" aria-label="Sections">
-    <a href="#videos">Videos</a><a href="#geometry">Geometry</a><a href="#selfplay">Self Play</a><a href="#fxp">FXP</a><a href="#skills">Atom Skills</a><a href="#curriculum">Curriculum</a>
+    <a href="#home">Overview</a><a href="#geometry">Game Geometry</a><a href="#major-issue">Major Issue</a><a href="#method">Method</a><a href="#scalable-training">Scalable Training</a>
   </nav></header>
   <main>
     <section class="hero" id="home">
@@ -142,12 +172,36 @@
           <span class="hero-title-line">for Coordinated Teamplay</span>
           <span class="hero-title-line">in Multi-Agent Soccer</span>
         </h1>
+        <div class="project-authors" aria-label="Authors">
+          <div class="author-row">
+            <span class="author-name">Jiayi Zhao<sup>1,2,3,4</sup></span>
+            <span class="author-name">Haitong He<sup>1,3</sup></span>
+            <span class="author-name">Kangyu Huang<sup>1,3</sup></span>
+            <span class="author-name">Pucheng Shao<sup>2</sup></span>
+          </div>
+          <div class="author-row">
+            <span class="author-name">Jianfeng Liao<sup>2</sup></span>
+            <span class="author-name">Zhongyu Li<sup>1,3</sup></span>
+            <span class="author-name">Zike Yan<sup>1,3</sup></span>
+          </div>
+        </div>
+        <div class="project-affiliations" aria-label="Affiliations">
+          <span class="affiliation"><sup>1</sup>Hong Kong Embodied AI Lab.</span>
+          <span class="affiliation"><sup>2</sup>QYRO.</span>
+          <span class="affiliation"><sup>3</sup>The Chinese University of Hong Kong.</span>
+          <span class="affiliation"><sup>4</sup>School of Artificial Intelligence, Beihang University, Beijing, China.</span>
+        </div>
+        <nav class="resource-links hero-resources" aria-label="Project resources">
+          <button class="resource-link" type="button" disabled aria-disabled="true">Paper <span class="soon">(soon)</span></button>
+          <button class="resource-link" type="button" disabled aria-disabled="true">Video <span class="soon">(soon)</span></button>
+          <button class="resource-link" type="button" disabled aria-disabled="true">Code <span class="soon">(soon)</span></button>
+        </nav>
         <p>Learning to compete against diverse opponents and cooperate within teams.</p>
       </div></div>
     </section>
 
-    <section id="videos">
-      <div class="section-head"><div class="section-num">01 / TEAMPLAY</div><div>
+    <section id="videos" aria-label="Overview demonstrations">
+      <div class="section-head"><div class="section-num">OVERVIEW</div><div>
         <h2>Coordinated teamplay in humanoid soccer</h2>
         <p class="dek">We train humanoid soccer policies with balanced population evolution. The videos below showcase coordinated teamplay behaviours, including passing, support positioning, and coordinated attacks, across matches with varying team sizes.</p>
       </div></div><div class="rule"></div>
@@ -167,30 +221,143 @@
       </div>
     </section>
 
-    <section id="geometry"><div class="section-head"><div class="section-num">02 / GAME GEOMETRY</div><div><h2>From game geometry to population-based learning</h2><p class="dek">Strategic interactions in real-world games may exhibit non-transitivity, where outperforming one opponent does not necessarily translate into broader strategic improvement. </p></div></div><div class="rule"></div>
-      <div class="frame-wrap interactive"><iframe title="Spinning top game geometry" src="html/top.html" loading="lazy"></iframe><div class="frame-label"><b>Game geometry</b><span> Czarnecki et al,“Real World Games Look Like Spinning Tops”, https://arxiv.org/abs/2004.09468
-      </span></div></div>
-    </section>
-
-    <section id="selfplay"><div class="section-head"><div class="section-num">03 / SELF PLAY</div><div><h2>Population-based training keeps opponents changing.</h2><p class="dek">The first animation illustrates how non-transitive strategic interactions can pose challenges to self-play.</p></div></div><div class="rule"></div>
-      <div class="switcher"><button id="spPrev" aria-label="Previous self-play step">&larr;</button><span id="spStepLabel">Self Play · cycle formation</span><button id="spNext" aria-label="Next self-play step">&rarr;</button></div>
-      <div class="selfplay-grid"><div class="frame-wrap interactive"><iframe title="Self play training cycle" id="spFrame" src="html/selfplay_animation.html?mode=sp&step=start&v=3" loading="lazy"></iframe></div><div class="video-card evidence"><div class="caption"><span class="tag">In practice</span><strong class="type-line delayed-type" id="spText">Population-based training is a common approach to handling non-transitive interactions.</strong></div><img src="images/non-transitive.png" alt="Tournament win-rate heatmap in mobile-based setting"><div class="caption"><span>Tournament win-rate heatmap in mobile-based setting.</span></div></div></div>
-    </section>
-
-    <section id="fxp"><div class="section-head"><div class="section-num">04 / FXP</div><div><h2>Strong opponents can still collapse the learner.</h2><p class="dek">We modified Fictitious Cross-Play for a balanced opponent distribution</p></div></div><div class="rule"></div>
-      <div class="fxp-grid"><div><h3 class="fxp-panel-title">FXP</h3><div class="frame-wrap interactive"><iframe title="FXP original sequence" src="html/fxp_animation.html?mode=fxp" loading="lazy"></iframe></div></div><div><h3 class="fxp-panel-title">OUR MODIFICATION</h3><div class="frame-wrap interactive"><iframe title="Our modification sequence" src="html/fxp_animation.html?mode=ours" loading="lazy"></iframe></div></div></div>
-      <div class="fxp-support-layout">
-        <div>
-          <h3 class="fxp-panel-title comparison-title">Comparison of Opponent Sampling</h3>
-          <div class="frame-wrap comparison interactive"><iframe title="Comparison of Opponent Sampling" src="html/fxp_comparison.html" loading="lazy"></iframe></div>
+    <section id="geometry" aria-labelledby="geometry-title">
+      <div class="section-head">
+        <div class="section-num">01 / GAME GEOMETRY</div>
+        <div><h2 id="geometry-title">Policies need to spiral upward.</h2></div>
+      </div>
+      <div class="rule"></div>
+      <div class="story-grid geometry-grid">
+        <figure class="spiral-figure">
+          <svg viewBox="0 0 520 340" role="img" aria-labelledby="spiral-title spiral-desc">
+            <title id="spiral-title">A rising policy spiral and a stalled cycle</title>
+            <desc id="spiral-desc">The dashed orange path cycles around different strategies at the same level. The solid green spiral rises toward stronger play across opponents. This is a conceptual illustration, not measured training data.</desc>
+            <defs>
+              <linearGradient id="spiral-rise" x1="0" y1="1" x2="0" y2="0">
+                <stop stop-color="#76d7d0"/><stop offset="1" stop-color="#b7e36b"/>
+              </linearGradient>
+              <marker id="spiral-tip" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#b7e36b"/></marker>
+              <marker id="cycle-tip" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#f1a45d"/></marker>
+            </defs>
+            <g fill="none" stroke="#324044" stroke-width="1.2">
+              <path d="M233 301V41" stroke-dasharray="4 5"/>
+              <ellipse cx="233" cy="208" rx="112" ry="26"/><ellipse cx="233" cy="156" rx="86" ry="20"/>
+              <ellipse cx="233" cy="108" rx="57" ry="13"/>
+              <path d="M97 260C96 179 152 100 233 43C314 100 370 179 369 260" opacity=".75"/>
+            </g>
+            <path d="M107 248A136 31 0 1 1 353 276" fill="none" stroke="#f1a45d" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#cycle-tip)"/>
+            <path d="M104.0 254.0L106.0 248.5L110.4 243.2L117.1 238.0L126.0 233.1L136.7 228.6L149.2 224.4L163.1 220.6L178.1 217.4L194.0 214.6L210.4 212.3L227.1 210.6L243.6 209.4L259.7 208.7L275.1 208.4L289.5 208.7L302.6 209.4L314.2 210.4L324.1 211.8L332.2 213.4L338.2 215.2L342.1 217.2L343.9 219.2L343.5 221.2L341.1 223.1L336.6 225.0L330.2 226.6L322.1 227.9L312.4 229.0L301.3 229.7L289.0 230.1L275.9 230.0L262.2 229.5L248.1 228.5L234.0 227.1L220.0 225.3L206.5 223.0L193.8 220.3L181.9 217.3L171.3 213.9L162.0 210.2L154.2 206.3L148.0 202.1L143.6 197.9L140.9 193.5L140.1 189.1L141.0 184.7L143.7 180.4L148.0 176.3L153.9 172.3L161.2 168.5L169.7 165.1L179.3 161.9L189.7 159.0L200.8 156.5L212.3 154.4L223.9 152.7L235.5 151.3L246.9 150.2L257.8 149.5L267.9 149.2L277.3 149.1L285.5 149.3L292.7 149.7L298.5 150.3L303.0 151.1L306.0 151.9L307.6 152.8L307.7 153.7L306.4 154.6L303.7 155.3L299.7 156.0L294.5 156.4L288.3 156.7L281.1 156.7L273.2 156.5L264.7 156.0L255.8 155.2L246.7 154.2L237.5 152.8L228.4 151.1L219.7 149.2L211.4 147.0L203.7 144.6L196.8 141.9L190.8 139.1L185.7 136.1L181.7 133.0L178.8 129.7L176.9 126.5L176.3 123.2L176.7 119.9L178.2 116.7L180.7 113.6L184.1 110.6L188.4 107.8L193.4 105.1L199.0 102.6L205.1 100.3L211.6 98.2L218.3 96.3L225.0 94.7L231.7 93.3L238.1 92.0L244.3 91.0L250.0 90.1L255.2 89.5L259.8 88.9L263.7 88.5L266.9 88.1L269.3 87.9L270.9 87.6L271.7 87.4L271.7 87.2L270.9 86.9L269.4 86.6L267.3 86.2L264.6 85.7L261.4 85.1L257.8 84.3L253.9 83.4L249.7 82.4L245.4 81.2L241.1 79.9L236.8 78.5L232.7 76.9L228.8 75.1L225.2 73.3L221.9 71.4L219.1 69.3L216.7 67.2L214.8 65.1L213.4 62.9L212.5 60.7L212.1 58.5" fill="none" stroke="url(#spiral-rise)" stroke-width="3.5" stroke-linecap="round" marker-end="url(#spiral-tip)"/>
+            <path d="M313 89H344M361 268H385" fill="none" stroke="#67777b" stroke-width="1"/>
+            <text x="349" y="94" fill="#b7e36b" font-size="17" font-weight="650">Stronger play</text>
+            <text x="390" y="274" fill="#f1a45d" font-size="16" font-weight="650">Stalled cycle</text>
+            <text x="233" y="322" fill="#aebcbd" font-size="15" text-anchor="middle">Different strategies at similar strength</text>
+          </svg>
+          <figcaption>Moving around the top changes which opponents a policy can beat. Moving up represents stronger play against a range of opponents.</figcaption>
+        </figure>
+        <div class="geometry-copy">
+          <p>Robot soccer can exhibit severe non-transitivity. A policy can learn to beat one opponent and still lose to an earlier tactic. On the spinning top, that is movement around the same level. Sustained improvement means spiralling upward as the policy gets stronger against different styles of play.</p>
+          <p>Many degrees of freedom, fast-changing physical contacts and multiple players per side make the joint action space large. A team must learn both to execute skills and to coordinate them over a match. With limited training, policies can cycle through counters or get stuck playing to avoid defeat.</p>
+          <div class="objective">
+            <h3>What a policy update optimizes</h3>
+            <math display="block" aria-label="Best response to the opponent mixture maximizes expected return against opponents drawn from that mixture">
+              <mrow><mi mathvariant="normal">BR</mi><mo>(</mo><mi>σ</mi><mo>)</mo><mo>=</mo>
+              <munder><mi mathvariant="normal">arg max</mi><mi>π</mi></munder>
+              <msub><mi mathvariant="double-struck">E</mi><mrow><msub><mi>π</mi><mtext>opp</mtext></msub><mo>∼</mo><mi>σ</mi></mrow></msub>
+              <mo>[</mo><mi>J</mi><mo>(</mo><mi>π</mi><mo>,</mo><msub><mi>π</mi><mtext>opp</mtext></msub><mo>)</mo><mo>]</mo></mrow>
+            </math>
+            <p>Here, <i>J</i> is the expected discounted return. The update seeks an approximate best response. Changing the opponent distribution <i>σ</i> changes what the learner is rewarded for improving.</p>
+          </div>
         </div>
-        <div class="results"><h2 style="font-size:2rem">Results</h2>
-          <div class="callout"><b>results from mobile-based setting</b></div>
-          <div class="result-row"><div class="video-card result-item"><img src="images/fxp-heatmap.png" alt="FXP tournament win-rate heatmap"><div class="caption"><strong>FXP</strong><span>Tournament win-rate heatmap</span></div></div><div class="video-card result-item"><video autoplay muted loop playsinline preload="metadata"><source src="videos/g1/marladona-ours-vs-FXP.mp4" type="video/mp4"></video><div class="caption"><strong>OURS vs. FXP</strong><span>FXP failure mode: conservative collapse.</span></div></div></div><div class="result-row"><div class="video-card result-item"><img src="images/ours-heatmap.png" alt="OURS tournament win-rate heatmap"><div class="caption"><strong>OURS</strong><span>Tournament win-rate heatmap</span></div></div><div class="video-card result-item"><video autoplay muted loop playsinline preload="metadata"><source src="videos/g1/marladona-ours-vs-sp.mp4" type="video/mp4"></video><div class="caption"><strong>OURS vs. SP</strong><span>Balanced opponent sampling preserves effective play.</span></div></div></div></div>
+      </div>
+      <div class="geometry-more">
+        <h3>Explore the spinning top geometry</h3>
+        <div class="frame-wrap"><iframe id="geometryFrame" title="Interactive spinning top game geometry" src="html/top.html" loading="lazy"></iframe></div>
+        <p>Game geometry adapted from <a href="https://arxiv.org/abs/2004.09468" target="_blank" rel="noopener">Czarnecki et al., Real World Games Look Like Spinning Tops</a>.</p>
       </div>
     </section>
 
-    <section id="skills"><div class="section-head"><div class="section-num">05 / ATOM SKILLS</div><div><h2>Humanoid low-level skills make the policy playable.</h2><p class="dek">The videos show dribbling, kicking, and smooth transitions between skills.</p></div></div><div class="rule"></div>
+    <section id="major-issue" aria-labelledby="issues-title">
+      <div class="section-head">
+        <div class="section-num">02 / MAJOR ISSUE</div>
+        <div><h2 id="issues-title">Self-play cycles. FXP can stall.</h2><p class="dek">Both failure modes appear in our wheeled robot soccer experiments.</p></div>
+      </div>
+      <div class="rule"></div>
+      <div class="story-grid animation-pair">
+        <article class="story-panel">
+          <h3>Self-play <span class="failure">Non-transitive cycles</span></h3>
+          <p>Training against one checkpoint at a time can produce a policy that beats its immediate predecessor while losing to an older one. Improvement against the latest opponent does not guarantee progress against the history of play.</p>
+          <div class="frame-wrap interactive" data-paired-animation><iframe title="Self-play and the formation of a non-transitive cycle" id="spFrame" src="html/selfplay_animation.html?mode=sp&amp;end=cycle" loading="lazy"></iframe></div>
+        </article>
+        <article class="story-panel">
+          <h3>Fictitious Cross-Play <span class="failure">Stall in a conservative regime</span></h3>
+          <p>In wheeled soccer, FXP’s main policy learned to avoid losses at the expense of creating scoring chances, so most matches ended in draws.</p>
+          <div class="frame-wrap interactive" data-paired-animation><iframe title="Fictitious Cross-Play policy evolution" src="html/fxp_animation.html?mode=fxp" loading="lazy"></iframe></div>
+        </article>
+      </div>
+      <div class="evidence-header">
+        <h3>How the two failures look in practice</h3>
+        <p>These heatmaps compare policies saved at different points in wheeled soccer training. Earlier policies appear at the top and left, and later ones at the bottom and right. Each cell is the row policy’s average score against the column policy, with 1 point for a win, 0.5 for a draw, and 0 for a loss. Green favors the row policy, red favors the column policy, and yellow indicates a roughly even matchup.</p>
+      </div>
+      <div class="story-grid heatmap-grid">
+        <figure class="video-card evidence-card">
+          <img src="images/non-transitive.png" alt="Self-play payoff heatmap with alternating strong and weak results across training checkpoints" loading="lazy">
+          <figcaption class="caption"><strong>Self-play</strong><span>Red and green patches recur across iterations as later policies lose to some earlier opponents.</span></figcaption>
+        </figure>
+        <figure class="video-card evidence-card">
+          <img src="images/fxp-heatmap.png" alt="FXP payoff heatmap where later checkpoints form a broad neutral band against older policies" loading="lazy">
+          <figcaption class="caption"><strong>FXP</strong><span>The lower rows turn yellow as later policies draw most of their matches against earlier opponents.</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="method" aria-labelledby="method-title">
+      <div class="section-head">
+        <div class="section-num">03 / METHOD</div>
+        <div><h2 id="method-title">Balanced Population Evolution</h2><p class="dek">FXP* combines dominance pruning with a sampling floor to keep policy updates informative under a limited training budget.</p></div>
+      </div>
+      <nav class="method-nav" aria-label="Policy components">
+        <a href="#marl-policy">MARL Policy</a>
+        <a href="#hierarchical-low-level-policy">Hierarchical Low-Level Policy</a>
+      </nav>
+      <div class="rule"></div>
+
+      <div id="marl-policy" class="method-subsection">
+        <h3>MARL Policy</h3>
+        <p>The multi-agent reinforcement learning (MARL) policy learns how teammates act together. FXP* determines which opponents the team trains against. Within the team, causal message aggregation (CMA) orders players by distance to the ball, so players farther away can use messages from those closer to the ball.</p>
+        <div class="story-grid method-steps">
+          <div><h4>Prune dominated strategies</h4><p>Iteratively remove policies that another policy outperforms against every opponent in the active pool. Keep the newest main and counter checkpoints. The smaller pool requires fewer matchup evaluations.</p></div>
+          <div><h4>Floor the sampling probabilities</h4><p>Add a small weight to every surviving strategy and renormalize. This preserves exposure to moderately challenging opponents and gives the learner opportunities to practice attacking.</p></div>
+        </div>
+        <div class="story-grid animation-pair method-demos">
+          <article class="story-panel"><h3>Balanced Population Evolution</h3><div class="frame-wrap interactive" data-paired-animation><iframe title="Balanced Population Evolution with dominance pruning and a sampling floor" src="html/fxp_animation.html?mode=ours" loading="lazy"></iframe></div></article>
+          <article class="story-panel"><h3>Comparison of opponent sampling</h3><div class="frame-wrap interactive" data-paired-animation><iframe title="Illustrative comparison of FXP and FXP* opponent sampling" src="html/fxp_comparison.html" loading="lazy"></iframe></div></article>
+        </div>
+
+        <div class="evidence-header">
+          <h3>Steadier policy progress</h3>
+          <p>In wheeled soccer, our full method (FXP* + CMA) shows fewer pronounced cycles than Self-play and more active attacking than plain FXP. The payoff heatmap shows the overall trend, and the two rollouts illustrate how the teams play.</p>
+        </div>
+        <div class="grid-3 method-evidence">
+          <figure class="video-card evidence-card">
+            <img src="images/ours-heatmap.png" alt="Payoff heatmap for the full method, with later checkpoint rows generally outperforming earlier columns" loading="lazy">
+            <figcaption class="caption"><strong>OURS · Policy evolution</strong><span>The green region below the diagonal shows that newer policies generally outperform earlier ones.</span></figcaption>
+          </figure>
+          <figure class="video-card evidence-card">
+            <video controls muted loop playsinline preload="metadata"><source src="videos/g1/marladona-ours-vs-FXP.mp4" type="video/mp4"></video>
+            <figcaption class="caption"><strong>OURS vs. FXP</strong><span>Wheeled soccer rollout against plain Fictitious Cross-Play.</span></figcaption>
+          </figure>
+          <figure class="video-card evidence-card">
+            <video controls muted loop playsinline preload="metadata"><source src="videos/g1/marladona-ours-vs-sp.mp4" type="video/mp4"></video>
+            <figcaption class="caption"><strong>OURS vs. Self-play</strong><span>Wheeled soccer rollout against the Self-play baseline.</span></figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div id="hierarchical-low-level-policy" class="method-subsection">
+        <div class="evidence-header"><h3>Hierarchical Low-Level Policy</h3>
+          <p>In humanoid soccer, the MARL policy selects locomotion, dribble or kick and sends a command. The corresponding pretrained skill converts that command into joint position targets.</p>
+          <p>These skills must handle the range of ball states encountered in multi-agent soccer, including changes in ball position, speed and approach direction. Robots also need to switch skills smoothly mid-play. We train kicking from states reached while walking or dribbling so the robot can transition into a kick without resetting its motion.</p>
+        </div>
       <div class="video-group-label">Q1</div>
       <div class="hover-grid cols-3">
         <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/q1-skills/dribble.mp4" type="video/mp4"></video><div class="caption"><strong>Dribble</strong><span>Close ball control under motion.</span></div></div>
@@ -199,14 +366,23 @@
       </div>
       <div class="video-group-label g1" style="margin-top:28px">G1</div>
       <div class="hover-grid cols-3">
-        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/locomotion.mp4" type="video/mp4"></video><div class="caption"><strong>Dribble</strong><span>Close ball control under motion.</span></div></div>
-        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/dribble.mp4" type="video/mp4"></video><div class="caption"><strong>Kick</strong><span>Ball striking and finishing.</span></div></div>
+        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/locomotion.mp4" type="video/mp4"></video><div class="caption"><strong>Locomotion</strong><span>Track commanded walking velocities.</span></div></div>
+        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/dribble.mp4" type="video/mp4"></video><div class="caption"><strong>Dribble</strong><span>Direct the ball while moving.</span></div></div>
         <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/smooth-transition.mp4" type="video/mp4"></video><div class="caption"><strong>Smooth Transition</strong><span>Skill handoffs without breaking the play.</span></div></div>
+      </div>
       </div>
     </section>
 
-    <section id="curriculum"><div class="section-head"><div class="section-num">06 / CURRICULUM</div><div><h2>Training grows with the game.</h2><p class="dek">Curriculum learning introduces increasingly difficult team configurations so coordination emerges with the right amount of pressure.</p></div></div><div class="rule"></div>
-      <div class="video-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/curriculum-marl.mp4" type="video/mp4"></video><div class="caption"><span class="tag">MARL training with curriculum learning</span><span>From simple matches to full teamplay.</span></div></div>
+    <section id="scalable-training" aria-labelledby="scalable-title">
+      <div class="section-head">
+        <div class="section-num">04 / SCALABLE TRAINING</div>
+        <div><h2 id="scalable-title">Training scales with the game</h2><p class="dek">Humanoid teams start with 1v1 duels and 2v1 or 3v2 attacking drills, then move to full games with one to three players per side. Wins advance the curriculum, making the pitch longer, the goal narrower and the starting positions more spread out.</p></div>
+      </div>
+      <div class="rule"></div>
+      <div class="video-card">
+        <video id="curriculumVideo" controls muted loop playsinline preload="metadata"><source src="videos/g1/curriculum-marl.mp4" type="video/mp4"></video>
+        <div class="caption"><strong>MARL training with curriculum learning</strong><span>From attacking drills to full games.</span></div>
+      </div>
     </section>
 
     <footer><span>Balanced Population Evolution</span><span>Coordinated teamplay in multi-agent robot soccer</span></footer>
@@ -385,26 +561,25 @@
     }), { rootMargin: '-35% 0px -55%' });
     sections.forEach(s => io.observe(s));
 
-    // ── Self-play stepper ─────────────────────────────────────────────────────
-    const spText = document.getElementById('spText');
-    const revealSpText = () => {
-      const words = spText.textContent.trim().split(/\s+/);
-      spText.textContent = ''; spText.classList.add('ready', 'visible');
-      words.forEach((w, i) => { const s = document.createElement('span'); s.textContent = (i ? ' ' : '') + w; if (i < 2) s.classList.add('emphasis'); spText.appendChild(s); setTimeout(() => s.style.opacity = '1', i * 72); });
-    };
-    window.addEventListener('message', e => { if (e.data?.type === 'selfplay-evidence-ready') revealSpText(); });
-    const spIds = ['start','trainPi2','pi2','trainPi3','pi3','trainPi4','pi4','cycle','inPractice','complete','pbt','fxp'];
-    let spIndex = 0;
-    function showSpStep() { document.getElementById('spFrame').src = 'html/selfplay_animation.html?mode=sp&step=' + spIds[spIndex]; }
-    document.getElementById('spPrev').onclick = () => { spIndex = Math.max(0, spIndex - 1); showSpStep(); };
-    document.getElementById('spNext').onclick = () => { spIndex = Math.min(spIds.length - 1, spIndex + 1); showSpStep(); };
-
-    // ── FXP iframe height ─────────────────────────────────────────────────────
-    window.addEventListener('message', event => {
-      if (event.data?.type !== 'web-ver-fxp-size' || !Number.isFinite(event.data.height)) return;
-      const frame = [...document.querySelectorAll('.fxp-grid iframe')].find(item => item.contentWindow === event.source);
-      if (frame && event.data.height >= 100 && event.data.height < 2000) frame.style.height = event.data.height + 'px';
+    // Fit the full geometry figure, including its stacked panels on narrow screens.
+    const geometryFrame = document.getElementById('geometryFrame');
+    const geometryObserver = new ResizeObserver(([entry]) => {
+      geometryFrame.style.height = Math.ceil(entry.target.getBoundingClientRect().height) + 'px';
     });
+    const observeGeometry = () => {
+      const figure = geometryFrame.contentDocument?.querySelector('.figure');
+      if (!figure) return;
+      geometryObserver.disconnect();
+      geometryObserver.observe(figure);
+    };
+    geometryFrame.addEventListener('load', observeGeometry);
+    observeGeometry();
+
+    const curriculumVideo = document.getElementById('curriculumVideo');
+    new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) curriculumVideo.play().catch(() => {});
+      else curriculumVideo.pause();
+    }, { rootMargin: '0px 0px -25% 0px' }).observe(curriculumVideo);
 
     // ── Hover-zoom + mouse-follow for .hover-card ─────────────────────────────
     (function() {
