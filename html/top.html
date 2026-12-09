@@ -307,22 +307,6 @@
     line-height:1.02;
   }
 
-  @media (max-width:700px){
-    .geometry-taxonomy{
-      left:8px;
-      width:155px;
-    }
-    .taxon{
-      width:155px;
-      padding-right:16px;
-      font-size:13px;
-    }
-    .taxon.cycles{
-      width:145px;
-      left:0;
-    }
-  }
-
   .profile-panel{
     display:flex;
     flex-direction:column;
@@ -399,7 +383,10 @@
       justify-content:flex-start;
     }
     .figure-title h1,.panel-head h2{font-size:22px}
-    .geometry-wrap{height:540px}
+    .geometry-wrap{height:clamp(320px,105vw,520px)}
+    .geometry-taxonomy{left:8px}
+    .taxon{padding-right:12px;font-size:clamp(11px,3.3vw,14px)}
+    #geometryCanvas{touch-action:pan-y}
     .profile-wrap{height:540px;padding-left:4px;padding-right:8px}
   }
 </style>
@@ -453,6 +440,7 @@
   .selfplay-embed .taxon .bracket { width:8px; border-color:#1d2930; border-left-width:1px; }
   .selfplay-embed .taxon .bracket::before,.selfplay-embed .taxon .bracket::after { left:-1px; width:7px; height:1px; background:#1d2930; }
   .selfplay-embed .taxon.cycles { left:0; bottom:6px; padding:0; }
+  html:not(.selfplay-embed) .taxon.cycles { left:0; bottom:auto; color:#aec0b8 !important; font-weight:600; }
 </style>
 </head>
 <body>
@@ -586,6 +574,9 @@
   let width = 800;
   let height = 620;
   let dpr = 1;
+  const camera = 10.6;
+  const maxRadius = Math.max(...profile.map(p => p.r));
+  let focal, centerX, centerY, planeY, planeRadius;
 
   let running = true;
   let keepAxisVertical = true;
@@ -602,44 +593,45 @@
   function resizeCanvas(){
     const rect = canvas.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = Math.max(selfplayEmbed ? 1 : 320, rect.width);
-    height = Math.max(selfplayEmbed ? 1 : 420, rect.height);
+    width = Math.max(1, rect.width);
+    height = Math.max(1, rect.height);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Pin taxonomy width so its bracket lands exactly at the top's left silhouette edge.
-    const focal = Math.min(width, height) * 1.02;
-    const camera = 10.6;
-    const rMaxTop = Math.max(...profile.map(p => p.r)); // 2.27
-    const centerX = width >= 680 ? width * 0.61 : width * 0.59;
-    const leftEdge = centerX - focal * rMaxTop / Math.max(3.0, camera - rMaxTop);
-    const leftOffset = selfplayEmbed ? 8 : 15;
-    const gap = 8;
-    const taxW = Math.max(80, leftEdge - leftOffset - gap);
-    taxonomyEl.style.width = taxW + "px";
+    const narrow = !selfplayEmbed && matchMedia('(max-width:650px)').matches;
+    focal = narrow ? Math.min(width * 1.14, height * 1.22) : Math.min(width, height) * 1.02;
+    centerX = width * (selfplayEmbed ? (width >= 680 ? .61 : .59) : narrow ? .70 : .66);
+    centerY = height * (selfplayEmbed ? .555 : .48);
+    const silhouetteRadius = focal * maxRadius / (camera - maxRadius);
+    const leftOffset = taxonomyEl.offsetLeft;
+    const taxW = Math.max(0, centerX - silhouetteRadius - leftOffset - 6);
+    taxonomyEl.style.width = taxW + 'px';
+    const atY = y => project({x:0,y,z:0}).y;
+    const tipY = atY(profile[profile.length - 1].y);
+    const upperBand = atY(bandTop);
+    const lowerBand = atY(bandBottom);
+    const bottomY = atY(profile[0].y);
+    planeRadius = silhouetteRadius * .65;
+    planeY = selfplayEmbed ? height * .89 : Math.min(bottomY + 25, height - planeRadius * .25 - 42);
+    let ranges;
     if (selfplayEmbed) {
       const scale = Math.min(width / 390, height / 370);
       document.documentElement.style.setProperty('--inset-scale', String(scale));
-      const atY = y => height * .555 - focal * y / camera;
-      const topY = atY(profile[profile.length - 1].y);
-      const upperBand = atY(bandTop);
-      const lowerBand = atY(bandBottom);
-      const bottomY = atY(profile[0].y);
-      const ranges = {
-        nash:[topY - 12 * scale,24 * scale],
-        fade:[topY + 18 * scale,upperBand - topY - 24 * scale],
-        extreme:[upperBand,lowerBand - upperBand],
-        lose:[lowerBand + 6 * scale,bottomY - lowerBand - 6 * scale]
-      };
-      Object.entries(ranges).forEach(([name,[top,height]]) => {
-        const label = taxonomyEl.querySelector('.' + name);
-        Object.assign(label.style,{top:top + 'px',height:height + 'px',minHeight:'0',bottom:'auto'});
+      ranges = {nash:[tipY - 12 * scale,tipY + 12 * scale],fade:[tipY + 18 * scale,upperBand - 6 * scale],extreme:[upperBand,lowerBand],lose:[lowerBand + 6 * scale,bottomY]};
+    } else {
+      ranges = {nash:[tipY-16,tipY+16],fade:[tipY+24,upperBand-3],extreme:[upperBand+3,lowerBand-3],lose:[lowerBand+3,bottomY]};
+      const cycleWidth = Math.min(180, 2 * (width - centerX - 4));
+      Object.assign(taxonomyEl.querySelector('.cycles').style, {
+        left:(centerX-leftOffset-cycleWidth/2)+'px',width:cycleWidth+'px',top:(planeY+planeRadius*.25+8)+'px'
       });
     }
+    Object.entries(ranges).forEach(([name,[top,end]]) => {
+      Object.assign(taxonomyEl.querySelector('.' + name).style,{top:top+'px',height:Math.max(0,end-top)+'px',minHeight:'0',bottom:'auto'});
+    });
   }
 
-  window.addEventListener("resize", resizeCanvas);
+  new ResizeObserver(resizeCanvas).observe(canvas);
   resizeCanvas();
 
   function rotateY(p, a){
@@ -676,13 +668,10 @@
   }
 
   function project(p){
-    const camera = 10.6;
-    const focal = Math.min(width, height) * 1.02;
     const depth = Math.max(3.0, camera - p.z);
-    const centerX = width >= 680 ? width * 0.61 : width * 0.59;
     return {
       x: centerX + focal * p.x / depth,
-      y: height * 0.555 - focal * p.y / depth,
+      y: centerY - focal * p.y / depth,
       z: p.z
     };
   }
@@ -716,17 +705,10 @@
   }
 
   function drawReferencePlane(){
-    const cx = width >= 680 ? width * 0.61 : width * 0.59;
-    const cy = height * 0.89;
-
-    // Match the actual projected screen radius of the widest ring (r=2.27 at y=-1.10).
-    const focal = Math.min(width, height) * 1.02;
-    const camera = 10.6;
-    const rMax3d = Math.max(...profile.map(p => p.r));
-    const maxR = focal * rMax3d / Math.max(3.0, camera - rMax3d) * 0.65;
+    const maxR = planeRadius;
 
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(centerX, planeY);
     ctx.scale(1, .25);
 
     ctx.strokeStyle = "rgba(190,220,210,.16)";

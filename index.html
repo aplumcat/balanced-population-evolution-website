@@ -128,13 +128,6 @@
     .geometry-more { margin-top:22px; }
     .geometry-more h3 { font-size:clamp(1.25rem,2.1vw,1.7rem); margin:0 0 14px; }
     .geometry-more p { margin-top:14px; }
-    .geometry-more a { color:var(--cyan); }
-    .cite { color:var(--cyan); text-decoration:none; white-space:nowrap; font-size:.85em; }
-    .cite:hover,.cite:focus-visible { text-decoration:underline; }
-    .references-list { max-width:92ch; margin:16px 0 0; padding-inline-start:1.6em; color:#b8c5c5; }
-    .references-list li { padding-inline-start:.35em; margin-bottom:12px; scroll-margin-top:90px; overflow-wrap:anywhere; }
-    .references-list li:target { color:var(--ink); }
-    .references-list a { color:var(--cyan); }
     .failure { display:block; margin-top:6px; color:var(--orange); font-size:1rem; font-weight:600; letter-spacing:0; }
     .animation-pair { --canvas-height:64%; }
     .method-demos { --canvas-height:71.43%; }
@@ -170,6 +163,7 @@
     @media (max-width:640px) {
       .section-head { flex-direction:column; gap:10px; }
       #hierarchical-low-level-policy .hover-grid.cols-3 { grid-template-columns:minmax(0,1fr); }
+      .q1-slot,.car-slot { flex-basis:min(100%,calc(92vw - 88px)); }
     }
   </style>
 </head>
@@ -180,8 +174,8 @@
   <main>
     <section class="hero" id="home">
       <div class="hero-video-wrap" id="heroWrap">
-        <video id="heroVid0" autoplay muted playsinline preload="auto" class="active"><source src="videos/g1/3v3-passsequence.mp4" type="video/mp4"></video>
-        <video id="heroVid1" muted playsinline preload="auto"><source src="videos/q1/01-3v3-16s-31s.mp4" type="video/mp4"></video>
+        <video id="heroVid0" muted playsinline preload="none" class="active" data-src="videos/g1/3v3-passsequence.mp4" data-mobile-src="videos/g1/3v3-passsequence-mobile.mp4" poster="videos/g1/3v3-passsequence.jpg"></video>
+        <video id="heroVid1" muted playsinline preload="none" data-src="videos/q1/hero-3v3.mp4"></video>
       </div>
       <div class="hero-shade"><div class="hero-copy show" id="heroCopy">
         <h1>
@@ -210,8 +204,6 @@
         </div>
         <nav class="resource-links hero-resources" aria-label="Project resources">
           <button class="resource-link" type="button" disabled aria-disabled="true">Paper <span class="soon">(soon)</span></button>
-          <button class="resource-link" type="button" disabled aria-disabled="true">Video <span class="soon">(soon)</span></button>
-          <button class="resource-link" type="button" disabled aria-disabled="true">Code <span class="soon">(soon)</span></button>
         </nav>
         <p>Learning to compete against diverse opponents and cooperate within teams.</p>
       </div></div>
@@ -289,7 +281,7 @@
       <div class="geometry-more">
         <h3>Explore the spinning top geometry</h3>
         <div class="frame-wrap"><iframe id="geometryFrame" title="Interactive spinning top game geometry" src="html/top.html" loading="lazy"></iframe></div>
-        <p>Game geometry adapted from Czarnecki et al. <a class="cite" href="#ref-spinning-tops" aria-label="Reference 1">[1]</a></p>
+        <p>Game geometry adapted from Czarnecki et al.</p>
       </div>
     </section>
 
@@ -306,7 +298,7 @@
           <div class="frame-wrap interactive" data-paired-animation><iframe title="Self-play and the formation of a non-transitive cycle" id="spFrame" src="html/selfplay_animation.html?mode=sp&amp;end=cycle" loading="lazy"></iframe></div>
         </article>
         <article class="story-panel">
-          <h3>Fictitious Cross-Play <a class="cite" href="#ref-fxp" aria-label="Reference 2, original description of FXP">[2]</a><span class="failure">Stall in a conservative regime</span></h3>
+          <h3>Fictitious Cross-Play<span class="failure">Stall in a conservative regime</span></h3>
           <p>In wheeled soccer, FXP’s main policy learned to avoid losses at the expense of creating scoring chances, so most matches ended in draws.</p>
           <div class="frame-wrap interactive" data-paired-animation><iframe title="Fictitious Cross-Play policy evolution" src="html/fxp_animation.html?mode=fxp" loading="lazy"></iframe></div>
         </article>
@@ -340,10 +332,10 @@
 
       <div id="marl-policy" class="method-subsection">
         <h3>MARL Policy</h3>
-        <p>The multi-agent reinforcement learning (MARL) policy learns how teammates act together. FXP* determines which opponents the team trains against. Within the team, causal message aggregation (CMA) orders players by distance to the ball, so players farther away can use messages from those closer to the ball. A permutation-invariant encoder summarizes information about nearby players to support different team sizes. <a class="cite" href="#ref-gee" aria-label="Reference 5">[5]</a></p>
+        <p>The multi-agent reinforcement learning (MARL) policy learns how teammates act together. FXP* determines which opponents the team trains against. Within the team, causal message aggregation (CMA) orders players by distance to the ball, so players farther away can use messages from those closer to the ball. A permutation-invariant encoder summarizes information about nearby players to support different team sizes.</p>
         <div class="story-grid method-steps">
-          <div><h4>Prune dominated strategies</h4><p>Iteratively remove policies that another policy outperforms against every opponent in the active pool. <a class="cite" href="#ref-game-theory" aria-label="Reference 3">[3]</a> Keep the newest main and counter checkpoints. The smaller pool requires fewer matchup evaluations.</p></div>
-          <div><h4>Floor the sampling probabilities</h4><p>Taking inspiration from PSRO, <a class="cite" href="#ref-psro" aria-label="Reference 4">[4]</a> we add a small weight to every surviving strategy and renormalize. This preserves exposure to moderately challenging opponents and gives the learner opportunities to practice attacking.</p></div>
+          <div><h4>Prune dominated strategies</h4><p>Iteratively remove policies that another policy outperforms against every opponent in the active pool. Keep the newest main and counter checkpoints. The smaller pool requires fewer matchup evaluations.</p></div>
+          <div><h4>Floor the sampling probabilities</h4><p>Taking inspiration from PSRO, we add a small weight to every surviving strategy and renormalize. This preserves exposure to moderately challenging opponents and gives the learner opportunities to practice attacking.</p></div>
         </div>
         <div class="story-grid animation-pair method-demos">
           <article class="story-panel"><h3>Balanced Population Evolution</h3><div class="frame-wrap interactive" data-paired-animation><iframe title="Balanced Population Evolution with dominance pruning and a sampling floor" src="html/fxp_animation.html?mode=ours" loading="lazy"></iframe></div></article>
@@ -360,11 +352,11 @@
             <figcaption class="caption"><strong>OURS · Policy evolution</strong><span>The green region below the diagonal shows that newer policies generally outperform earlier ones.</span></figcaption>
           </figure>
           <figure class="video-card evidence-card">
-            <video controls muted loop playsinline preload="metadata"><source src="videos/g1/marladona-ours-vs-FXP.mp4" type="video/mp4"></video>
+            <video controls muted loop playsinline preload="none" data-src="videos/g1/marladona-ours-vs-FXP.mp4" data-poster="videos/g1/marladona-ours-vs-FXP.jpg"></video>
             <figcaption class="caption"><strong>OURS vs. FXP</strong><span>Wheeled soccer rollout against plain Fictitious Cross-Play.</span></figcaption>
           </figure>
           <figure class="video-card evidence-card">
-            <video controls muted loop playsinline preload="metadata"><source src="videos/g1/marladona-ours-vs-sp.mp4" type="video/mp4"></video>
+            <video controls muted loop playsinline preload="none" data-src="videos/g1/marladona-ours-vs-sp.mp4" data-poster="videos/g1/marladona-ours-vs-sp.jpg"></video>
             <figcaption class="caption"><strong>OURS vs. Self-play</strong><span>Wheeled soccer rollout against the Self-play baseline.</span></figcaption>
           </figure>
         </div>
@@ -372,20 +364,20 @@
 
       <div id="hierarchical-low-level-policy" class="method-subsection">
         <div class="evidence-header"><h3>Hierarchical Low-Level Policy</h3>
-          <p>In humanoid soccer, the MARL policy selects locomotion, dribble or kick and sends a command. The corresponding pretrained skill converts that command into joint position targets. A score-matching motion prior encourages natural running during locomotion training. <a class="cite" href="#ref-smp" aria-label="Reference 6">[6]</a></p>
+          <p>In humanoid soccer, the MARL policy selects locomotion, dribble or kick and sends a command. The corresponding pretrained skill converts that command into joint position targets. A score-matching motion prior encourages natural running during locomotion training.</p>
           <p>These skills must handle the range of ball states encountered in multi-agent soccer, including changes in ball position, speed and approach direction. Robots also need to switch skills smoothly mid-play. We train kicking from states reached while walking or dribbling so the robot can transition into a kick without resetting its motion.</p>
         </div>
       <div class="video-group-label">Q1</div>
       <div class="hover-grid cols-3">
-        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/q1-skills/dribble.mp4" type="video/mp4"></video><div class="caption"><strong>Dribble</strong><span>Close ball control under motion.</span></div></div>
-        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/q1-skills/kick.mp4" type="video/mp4"></video><div class="caption"><strong>Kick</strong><span>Ball striking and finishing.</span></div></div>
-        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/q1-skills/smooth-transition.mp4" type="video/mp4"></video><div class="caption"><strong>Smooth Transition</strong><span>Skill handoffs without breaking the play.</span></div></div>
+        <div class="hover-card"><video data-autoplay muted loop playsinline controls preload="none" data-src="videos/q1-skills/dribble.mp4" data-poster="videos/q1-skills/dribble.jpg"></video><div class="caption"><strong>Dribble</strong><span>Close ball control under motion.</span></div></div>
+        <div class="hover-card"><video data-autoplay muted loop playsinline controls preload="none" data-src="videos/q1-skills/kick.mp4" data-poster="videos/q1-skills/kick.jpg"></video><div class="caption"><strong>Kick</strong><span>Ball striking and finishing.</span></div></div>
+        <div class="hover-card"><video data-autoplay muted loop playsinline controls preload="none" data-src="videos/q1-skills/smooth-transition.mp4" data-poster="videos/q1-skills/smooth-transition.jpg"></video><div class="caption"><strong>Smooth Transition</strong><span>Skill handoffs without breaking the play.</span></div></div>
       </div>
       <div class="video-group-label g1" style="margin-top:28px">G1</div>
       <div class="hover-grid cols-3">
-        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/locomotion.mp4" type="video/mp4"></video><div class="caption"><strong>Locomotion</strong><span>Track commanded walking velocities.</span></div></div>
-        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/dribble.mp4" type="video/mp4"></video><div class="caption"><strong>Dribble</strong><span>Direct the ball while moving.</span></div></div>
-        <div class="hover-card"><video autoplay muted loop playsinline controls preload="metadata"><source src="videos/g1/smooth-transition.mp4" type="video/mp4"></video><div class="caption"><strong>Smooth Transition</strong><span>Skill handoffs without breaking the play.</span></div></div>
+        <div class="hover-card"><video data-autoplay muted loop playsinline controls preload="none" data-src="videos/g1/locomotion.mp4" data-poster="videos/g1/locomotion.jpg"></video><div class="caption"><strong>Locomotion</strong><span>Track commanded walking velocities.</span></div></div>
+        <div class="hover-card"><video data-autoplay muted loop playsinline controls preload="none" data-src="videos/g1/dribble.mp4" data-poster="videos/g1/dribble.jpg"></video><div class="caption"><strong>Dribble</strong><span>Direct the ball while moving.</span></div></div>
+        <div class="hover-card"><video data-autoplay muted loop playsinline controls preload="none" data-src="videos/g1/smooth-transition.mp4" data-poster="videos/g1/smooth-transition.jpg"></video><div class="caption"><strong>Smooth Transition</strong><span>Skill handoffs without breaking the play.</span></div></div>
       </div>
       </div>
     </section>
@@ -397,69 +389,84 @@
       </div>
       <div class="rule"></div>
       <div class="video-card">
-        <video id="curriculumVideo" controls muted loop playsinline preload="metadata"><source src="videos/g1/curriculum-marl.mp4" type="video/mp4"></video>
+        <video id="curriculumVideo" controls muted loop playsinline data-autoplay preload="none" data-src="videos/g1/curriculum-marl.mp4" data-poster="videos/g1/curriculum-marl.jpg"></video>
         <div class="caption"><strong>MARL training with curriculum learning</strong><span>From attacking drills to full games.</span></div>
       </div>
-    </section>
-
-    <section id="references" aria-labelledby="references-title">
-      <div class="section-head"><div class="section-num">REFERENCES</div><div><h2 id="references-title">References</h2></div></div>
-      <div class="rule"></div>
-      <ol class="references-list">
-        <li id="ref-spinning-tops">Wojciech M. Czarnecki, Gauthier Gidel, Brendan Tracey, Karl Tuyls, Shayegan Omidshafiei, David Balduzzi, and Max Jaderberg. <a href="https://arxiv.org/abs/2004.09468">Real World Games Look Like Spinning Tops</a>. <i>NeurIPS</i>, 2020.</li>
-        <li id="ref-fxp">Zelai Xu, Yancheng Liang, Chao Yu, Yu Wang, and Yi Wu. <a href="https://arxiv.org/abs/2310.03354">Fictitious Cross-Play: Learning Global Nash Equilibrium in Mixed Cooperative-Competitive Games</a>. <i>AAMAS</i>, pp. 1053–1061, 2023.</li>
-        <li id="ref-game-theory">Martin J. Osborne and Ariel Rubinstein. <i>A Course in Game Theory</i>. MIT Press, 1994.</li>
-        <li id="ref-psro">Marc Lanctot, Vinicius Zambaldi, Audrunas Gruslys, Angeliki Lazaridou, Karl Tuyls, Julien Pérolat, David Silver, and Thore Graepel. <a href="https://arxiv.org/abs/1711.00832">A Unified Game-Theoretic Approach to Multiagent Reinforcement Learning</a>. <i>NeurIPS</i>, 2017.</li>
-        <li id="ref-gee">Tianxu An, Joonho Lee, Marko Bjelonic, Flavio De Vincenti, and Marco Hutter. <a href="https://arxiv.org/abs/2402.18345">Solving Multi-Entity Robotic Problems Using Permutation Invariant Neural Networks</a>. arXiv:2402.18345, 2024.</li>
-        <li id="ref-smp">Yuxuan Mu, Ziyu Zhang, Yi Shi, Dun Yang, Minami Matsumoto, Kotaro Imamura, Guy Tevet, Chuan Guo, Michael Taylor, Chang Shu, Pengcheng Xi, and Xue Bin Peng. <a href="https://doi.org/10.1145/3811282">SMP: Reusable Score-Matching Motion Priors for Physics-Based Character Control</a>. <i>ACM Transactions on Graphics</i>, 45(4), 2026.</li>
-      </ol>
     </section>
 
     <footer><span>Balanced Population Evolution</span><span>Coordinated teamplay in multi-agent robot soccer</span></footer>
   </main>
   <script>
-    // ── Hero video switcher ───────────────────────────────────────────────────
-    const vids = [document.getElementById('heroVid0'), document.getElementById('heroVid1')];
-    let activeIdx = 0;
-    const trimStarts = [0, 17];     // Q1: skip first 1s (16→17)
-    const trimEnds   = [null, 31];
+    // Defer non-hero media until it is close, then autoplay only visible clips.
+    const nearObservers = new Map(), visibleObservers = new Map();
+    function observerFor(callbacks, options) {
+      return new IntersectionObserver(entries => entries.forEach(entry => callbacks.get(entry.target)(entry)), options);
+    }
+    const nearObserver = observerFor(nearObservers, {rootMargin:'220px 0px'});
+    const visibleObserver = observerFor(visibleObservers, {threshold:.25});
+    function whenNear(element, callback) {
+      nearObservers.set(element, entry => {
+        if (!entry.isIntersecting) return;
+        nearObserver.unobserve(element);
+        callback();
+      });
+      nearObserver.observe(element);
+    }
+    function trackPlayback(element, callback) {
+      let visible = false;
+      const update = () => callback(visible && !document.hidden);
+      visibleObservers.set(element, entry => { visible = entry.intersectionRatio >= .25; update(); });
+      visibleObserver.observe(element);
+      document.addEventListener('visibilitychange', update);
+    }
+    function prepareVideo(video, preload = 'metadata') {
+      if (video.hasAttribute('src')) return;
+      if (video.dataset.poster) video.poster = video.dataset.poster;
+      video.preload = preload;
+      video.src = video.dataset.src;
+    }
+    function playVideo(video) { video.play().catch(() => {}); }
 
-    vids.forEach((video, index) => {
-      video.addEventListener('loadedmetadata', () => {
-        if (trimStarts[index] > 0) video.currentTime = trimStarts[index];
+    document.querySelectorAll('video[data-poster]').forEach(video => {
+      whenNear(video, () => prepareVideo(video));
+      trackPlayback(video, visible => {
+        if (!visible) video.pause();
+        else {
+          prepareVideo(video);
+          if (video.hasAttribute('data-autoplay')) playVideo(video);
+        }
       });
-      video.addEventListener('timeupdate', () => {
-        if (trimEnds[index] !== null && video.currentTime >= trimEnds[index]) switchHero(index);
-      });
-      video.addEventListener('ended', () => switchHero(index));
     });
 
+    const vids = [document.getElementById('heroVid0'), document.getElementById('heroVid1')];
+    if (matchMedia('(max-width:800px), (max-width:1050px) and (max-height:600px)').matches) {
+      vids[0].dataset.src = vids[0].dataset.mobileSrc;
+    }
+    let activeIdx = 0, heroVisible = false;
     function switchHero(sourceIndex) {
       if (sourceIndex !== activeIdx) return;
-      const prev = vids[activeIdx];
-      prev.pause();
-      prev.classList.remove('active');
-
-      activeIdx = (activeIdx + 1) % vids.length;
+      vids[sourceIndex].pause();
+      activeIdx = 1 - sourceIndex;
       const next = vids[activeIdx];
-
-      next.currentTime = trimStarts[activeIdx];
-      next.classList.add('active');
-      next.play().catch(e => console.warn('Hero video autoplay blocked:', e));
+      prepareVideo(next, 'auto');
+      if (next.readyState >= 1) next.currentTime = 0;
+      if (heroVisible) playVideo(next);
     }
-
-    // kick-start the first video
-    vids[0].play().catch(() => {});
-
-    // ── Video trim enforcement ────────────────────────────────────────────────
-    document.querySelectorAll('video[data-start], video[data-end]').forEach(v => {
-      const s = parseFloat(v.dataset.start || 0);
-      const e = v.dataset.end ? parseFloat(v.dataset.end) : null;
-      v.addEventListener('loadedmetadata', () => { if (s > 0) v.currentTime = s; });
-      v.addEventListener('timeupdate', () => {
-        if (v.currentTime < s) v.currentTime = s;
-        if (e !== null && v.currentTime >= e) v.currentTime = s;
+    vids.forEach((video, index) => {
+      video.addEventListener('timeupdate', () => {
+        if (!heroVisible || activeIdx !== index) return;
+        if (index === 0 && video.duration - video.currentTime < 5) prepareVideo(vids[1], 'auto');
       });
+      video.addEventListener('ended', () => switchHero(index));
+      video.addEventListener('playing', () => {
+        // Leave the previous frame visible until the incoming clip is ready.
+        if (activeIdx === index) vids.forEach((clip, i) => clip.classList.toggle('active', i === index));
+      });
+    });
+    trackPlayback(document.getElementById('heroWrap'), visible => {
+      heroVisible = visible;
+      if (visible) { prepareVideo(vids[activeIdx], 'auto'); playVideo(vids[activeIdx]); }
+      else vids.forEach(video => video.pause());
     });
 
     // ── Q1 infinite carousel (same logic as G1) ───────────────────────────
@@ -491,75 +498,102 @@
       for (let s = 0; s < SLOTS; s++) {
         const slot = document.createElement('div');
         slot.className = slotClass;
-        slot.innerHTML = `<div class="hover-card"><video muted loop playsinline controls preload="metadata"></video><div class="caption"><strong></strong><span></span></div></div>`;
+        slot.innerHTML = `<div class="hover-card"><video muted loop playsinline preload="none"></video><div class="caption"><strong></strong><span></span></div></div>`;
         track.appendChild(slot);
         slots.push(slot);
+        const video = slot.querySelector('video');
+        video.addEventListener('loadedmetadata', () => { if (slot.item.start) video.currentTime = slot.item.start; });
+        video.addEventListener('timeupdate', () => {
+          const {start = 0, end} = slot.item;
+          if (end && video.currentTime >= end) video.currentTime = start;
+        });
       }
-      let current = 0, transitioning = false;
+      let current = 0, transitioning = false, near = false, visible = false, selected = slots[2];
       function mod(n, m) { return ((n % m) + m) % m; }
       function fillSlot(slotEl, itemIdx) {
         const item = ITEMS[mod(itemIdx, N)];
+        if (slotEl.item === item) return;
+        slotEl.item = item;
         const vid = slotEl.querySelector('video');
-        if (vid.dataset.loadedSrc !== item.src) {
+        if (vid.hasAttribute('src')) {
           vid.pause();
-          vid.innerHTML = `<source src="${item.src}" type="video/mp4">`;
-          if (item.start) {
-            const onmeta = () => { vid.currentTime = item.start; vid.removeEventListener('loadedmetadata', onmeta); };
-            vid.addEventListener('loadedmetadata', onmeta);
-          }
-          if (item.end) {
-            vid.addEventListener('timeupdate', function ontu() {
-              if (vid.currentTime >= item.end) vid.currentTime = item.start || 0;
-            });
-          }
-          vid.load(); vid.play().catch(() => {});
-          vid.dataset.loadedSrc = item.src;
+          vid.removeAttribute('src');
+          vid.load();
         }
+        vid.removeAttribute('poster');
+        vid.dataset.src = item.src;
+        vid.dataset.poster = item.src.replace(/\.mp4$/, '.jpg');
         slotEl.querySelector('strong').textContent = item.title;
         slotEl.querySelector('span').textContent   = item.desc;
       }
-      function slotWidth() { return slots[0].offsetWidth + 18; }
-      function render() {
-        const wrap = track.parentElement;
-        const wrapW = wrap.offsetWidth;
-        const sw = slotWidth();
-        const centreOffset = wrapW / 2 - sw * 2 - slots[0].offsetWidth / 2;
+      const thumb = slot => {
+        const video = slot.querySelector('video');
+        if (!video.hasAttribute('poster')) video.poster = video.dataset.poster;
+      };
+      function select(active) {
+        selected = active;
+        slots.forEach(slot => {
+          const video = slot.querySelector('video');
+          video.controls = slot === active;
+          slot.inert = slot !== active;
+          if (slot !== active || !visible) video.pause();
+          else { prepareVideo(video); playVideo(video); }
+        });
+      }
+      const slotWidth = () => slots[0].offsetWidth + 18;
+      const centreOffset = () => track.parentElement.offsetWidth / 2 - slotWidth() * 2 - slots[0].offsetWidth / 2;
+      function position() {
         track.style.transition = 'none';
-        track.style.transform  = `translateX(${centreOffset}px)`;
+        track.style.transform = `translateX(${centreOffset()}px)`;
+      }
+      function render() {
+        position();
         for (let i = 0; i < SLOTS; i++) {
           const dist = Math.abs(i - 2);
           fillSlot(slots[i], current + (i - 2));
+          if (near && dist <= 1) thumb(slots[i]);
           slots[i].style.transition = 'none';
           slots[i].style.opacity = dist === 0 ? '1' : dist === 1 ? '0.45' : '0';
-          slots[i].style.pointerEvents = dist === 0 ? 'auto' : 'none';
         }
       }
       function step(dir) {
         if (transitioning) return;
         transitioning = true;
-        const wrap = track.parentElement;
-        const wrapW = wrap.offsetWidth;
-        const sw = slotWidth();
-        const centreOffset = wrapW / 2 - sw * 2 - slots[0].offsetWidth / 2;
+        select(slots[2 + dir]);
         track.style.transition = 'transform .4s cubic-bezier(.4,0,.2,1)';
-        track.style.transform  = `translateX(${centreOffset - sw * dir}px)`;
+        track.style.transform = `translateX(${centreOffset() - slotWidth() * dir}px)`;
         for (let i = 0; i < SLOTS; i++) {
           const newDist = Math.abs((i - 2) - dir);
+          if (near && newDist <= 1) thumb(slots[i]);
           slots[i].style.transition = 'opacity .4s ease';
           slots[i].style.opacity = newDist === 0 ? '1' : newDist === 1 ? '0.45' : '0';
         }
-        const unlock = () => {
+        setTimeout(() => {
           current = mod(current + dir, N);
+          // Rotate the DOM so the incoming clip keeps its buffer and playback position.
+          if (dir > 0) {
+            slots.push(slots.shift());
+            track.append(slots.at(-1));
+          } else {
+            slots.unshift(slots.pop());
+            track.prepend(slots[0]);
+          }
           render();
-          slots.forEach(s => s.style.transition = 'opacity .4s ease');
           transitioning = false;
-        };
-        setTimeout(unlock, 410);
+        }, 410);
       }
       document.getElementById(prevId).addEventListener('click', () => step(-1));
       document.getElementById(nextId).addEventListener('click', () => step(1));
-      requestAnimationFrame(() => render());
-      window.addEventListener('resize', render);
+      render();
+      select(selected);
+      const carousel = track.closest('.q1-carousel,.g1-carousel');
+      whenNear(carousel, () => {
+        near = true;
+        slots.slice(1,4).forEach(thumb);
+        prepareVideo(selected.querySelector('video'));
+      });
+      trackPlayback(carousel, inView => { visible = inView; select(selected); });
+      new ResizeObserver(() => { if (!transitioning) position(); }).observe(track);
       // attach hover-zoom after all IIFEs have run (window._attachHover set by hover IIFE)
       setTimeout(() => {
         const hoverFn = window._attachHover;
@@ -604,12 +638,6 @@
     };
     geometryFrame.addEventListener('load', observeGeometry);
     observeGeometry();
-
-    const curriculumVideo = document.getElementById('curriculumVideo');
-    new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) curriculumVideo.play().catch(() => {});
-      else curriculumVideo.pause();
-    }, { rootMargin: '0px 0px -25% 0px' }).observe(curriculumVideo);
 
     // ── Hover-zoom + mouse-follow for .hover-card ─────────────────────────────
     (function() {
