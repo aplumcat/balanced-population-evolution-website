@@ -96,9 +96,20 @@
     .car-btn { flex:0 0 44px; height:44px; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--ink); border-radius:50%; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:2; transition:background .2s; }
     .car-btn:hover { background:rgba(183,227,107,.2); border-color:var(--green); }
     footer { border-top:1px solid var(--line); margin-top:100px; padding:34px 0 55px; color:var(--muted); font-size:.85rem; display:flex; justify-content:space-between; gap:20px; }
-    @media (max-width:800px) { .topbar { height:58px; padding:0 4vw; } .brand { display:none; } .nav { width:100%; justify-content:flex-start; } section { padding-top:88px; } .hero { padding-top:70px; min-height:94vh; } .hero-shade { padding:0 5vw 7vh; } .grid-2,.grid-3,.grid-4,.hover-grid { grid-template-columns:1fr; } .frame-wrap iframe { height:560px; } .metric-row { grid-template-columns:1fr; } footer { display:block; } .hero-title-line { white-space:normal; } }
+    @media (max-width:800px) { .topbar { height:58px; padding:0 4vw; } .brand { display:none; } .nav { width:100%; justify-content:flex-start; } section { padding-top:88px; } .grid-2,.grid-3,.grid-4,.hover-grid { grid-template-columns:1fr; } .frame-wrap iframe { height:560px; } .metric-row { grid-template-columns:1fr; } footer { display:block; } }
     @media (min-width:801px) { .hero { min-height:max(100vh,780px); } }
-    @media (max-width:800px) { .hero { min-height:max(94vh,760px); } .hero-video-wrap { grid-area:1 / 1; } .hero-shade { grid-area:1 / 1; position:relative; inset:auto; align-self:stretch; width:100%; min-width:0; padding-top:16px; } .project-authors { margin-top:18px; } .author-row { gap:3px 14px; } .project-affiliations { font-size:.9rem; gap:5px 14px; } .hero-resources { gap:8px; margin:18px 0 14px; } .hero-resources .resource-link { padding:0 6px; gap:4px; font-size:.875rem; } }
+    @media (max-width:800px), (max-width:1050px) and (max-height:600px) {
+      .hero { display:flex; flex-direction:column; gap:24px; min-height:0; padding:calc(86px + env(safe-area-inset-top, 0px)) 0 24px; }
+      .hero-shade { position:static; display:block; background:none; padding:0; }
+      .hero h1 { margin:0; font-size:clamp(1.65rem, 6vw, 2.6rem); line-height:1.1; text-wrap:balance; }
+      .hero-title-line { display:inline; white-space:normal; }
+      .hero-video-wrap { max-height:none; }
+      .project-authors { display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:16px; }
+      .author-row { display:contents; }
+      .project-affiliations { font-size:.9rem; gap:5px 14px; }
+      .hero-resources { gap:8px; margin:18px 0 14px; }
+      .hero-resources .resource-link { padding:0 8px; gap:4px; font-size:.875rem; }
+    }
     .hero-copy.show { animation:projectTitleIn .8s ease both; }
     @keyframes projectTitleIn { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
     @media (prefers-reduced-motion:reduce) { .hero-copy.show { animation:none; transition:none; } }
@@ -118,6 +129,12 @@
     .geometry-more h3 { font-size:clamp(1.25rem,2.1vw,1.7rem); margin:0 0 14px; }
     .geometry-more p { margin-top:14px; }
     .geometry-more a { color:var(--cyan); }
+    .cite { color:var(--cyan); text-decoration:none; white-space:nowrap; font-size:.85em; }
+    .cite:hover,.cite:focus-visible { text-decoration:underline; }
+    .references-list { max-width:92ch; margin:16px 0 0; padding-inline-start:1.6em; color:#b8c5c5; }
+    .references-list li { padding-inline-start:.35em; margin-bottom:12px; scroll-margin-top:90px; overflow-wrap:anywhere; }
+    .references-list li:target { color:var(--ink); }
+    .references-list a { color:var(--cyan); }
     .failure { display:block; margin-top:6px; color:var(--orange); font-size:1rem; font-weight:600; letter-spacing:0; }
     .animation-pair { --canvas-height:64%; }
     .method-demos { --canvas-height:71.43%; }
@@ -272,7 +289,7 @@
       <div class="geometry-more">
         <h3>Explore the spinning top geometry</h3>
         <div class="frame-wrap"><iframe id="geometryFrame" title="Interactive spinning top game geometry" src="html/top.html" loading="lazy"></iframe></div>
-        <p>Game geometry adapted from <a href="https://arxiv.org/abs/2004.09468" target="_blank" rel="noopener">Czarnecki et al., Real World Games Look Like Spinning Tops</a>.</p>
+        <p>Game geometry adapted from Czarnecki et al. <a class="cite" href="#ref-spinning-tops" aria-label="Reference 1">[1]</a></p>
       </div>
     </section>
 
@@ -289,7 +306,7 @@
           <div class="frame-wrap interactive" data-paired-animation><iframe title="Self-play and the formation of a non-transitive cycle" id="spFrame" src="html/selfplay_animation.html?mode=sp&amp;end=cycle" loading="lazy"></iframe></div>
         </article>
         <article class="story-panel">
-          <h3>Fictitious Cross-Play <span class="failure">Stall in a conservative regime</span></h3>
+          <h3>Fictitious Cross-Play <a class="cite" href="#ref-fxp" aria-label="Reference 2, original description of FXP">[2]</a><span class="failure">Stall in a conservative regime</span></h3>
           <p>In wheeled soccer, FXP’s main policy learned to avoid losses at the expense of creating scoring chances, so most matches ended in draws.</p>
           <div class="frame-wrap interactive" data-paired-animation><iframe title="Fictitious Cross-Play policy evolution" src="html/fxp_animation.html?mode=fxp" loading="lazy"></iframe></div>
         </article>
@@ -323,10 +340,10 @@
 
       <div id="marl-policy" class="method-subsection">
         <h3>MARL Policy</h3>
-        <p>The multi-agent reinforcement learning (MARL) policy learns how teammates act together. FXP* determines which opponents the team trains against. Within the team, causal message aggregation (CMA) orders players by distance to the ball, so players farther away can use messages from those closer to the ball.</p>
+        <p>The multi-agent reinforcement learning (MARL) policy learns how teammates act together. FXP* determines which opponents the team trains against. Within the team, causal message aggregation (CMA) orders players by distance to the ball, so players farther away can use messages from those closer to the ball. A permutation-invariant encoder summarizes information about nearby players to support different team sizes. <a class="cite" href="#ref-gee" aria-label="Reference 5">[5]</a></p>
         <div class="story-grid method-steps">
-          <div><h4>Prune dominated strategies</h4><p>Iteratively remove policies that another policy outperforms against every opponent in the active pool. Keep the newest main and counter checkpoints. The smaller pool requires fewer matchup evaluations.</p></div>
-          <div><h4>Floor the sampling probabilities</h4><p>Add a small weight to every surviving strategy and renormalize. This preserves exposure to moderately challenging opponents and gives the learner opportunities to practice attacking.</p></div>
+          <div><h4>Prune dominated strategies</h4><p>Iteratively remove policies that another policy outperforms against every opponent in the active pool. <a class="cite" href="#ref-game-theory" aria-label="Reference 3">[3]</a> Keep the newest main and counter checkpoints. The smaller pool requires fewer matchup evaluations.</p></div>
+          <div><h4>Floor the sampling probabilities</h4><p>Taking inspiration from PSRO, <a class="cite" href="#ref-psro" aria-label="Reference 4">[4]</a> we add a small weight to every surviving strategy and renormalize. This preserves exposure to moderately challenging opponents and gives the learner opportunities to practice attacking.</p></div>
         </div>
         <div class="story-grid animation-pair method-demos">
           <article class="story-panel"><h3>Balanced Population Evolution</h3><div class="frame-wrap interactive" data-paired-animation><iframe title="Balanced Population Evolution with dominance pruning and a sampling floor" src="html/fxp_animation.html?mode=ours" loading="lazy"></iframe></div></article>
@@ -355,7 +372,7 @@
 
       <div id="hierarchical-low-level-policy" class="method-subsection">
         <div class="evidence-header"><h3>Hierarchical Low-Level Policy</h3>
-          <p>In humanoid soccer, the MARL policy selects locomotion, dribble or kick and sends a command. The corresponding pretrained skill converts that command into joint position targets.</p>
+          <p>In humanoid soccer, the MARL policy selects locomotion, dribble or kick and sends a command. The corresponding pretrained skill converts that command into joint position targets. A score-matching motion prior encourages natural running during locomotion training. <a class="cite" href="#ref-smp" aria-label="Reference 6">[6]</a></p>
           <p>These skills must handle the range of ball states encountered in multi-agent soccer, including changes in ball position, speed and approach direction. Robots also need to switch skills smoothly mid-play. We train kicking from states reached while walking or dribbling so the robot can transition into a kick without resetting its motion.</p>
         </div>
       <div class="video-group-label">Q1</div>
@@ -383,6 +400,19 @@
         <video id="curriculumVideo" controls muted loop playsinline preload="metadata"><source src="videos/g1/curriculum-marl.mp4" type="video/mp4"></video>
         <div class="caption"><strong>MARL training with curriculum learning</strong><span>From attacking drills to full games.</span></div>
       </div>
+    </section>
+
+    <section id="references" aria-labelledby="references-title">
+      <div class="section-head"><div class="section-num">REFERENCES</div><div><h2 id="references-title">References</h2></div></div>
+      <div class="rule"></div>
+      <ol class="references-list">
+        <li id="ref-spinning-tops">Wojciech M. Czarnecki, Gauthier Gidel, Brendan Tracey, Karl Tuyls, Shayegan Omidshafiei, David Balduzzi, and Max Jaderberg. <a href="https://arxiv.org/abs/2004.09468">Real World Games Look Like Spinning Tops</a>. <i>NeurIPS</i>, 2020.</li>
+        <li id="ref-fxp">Zelai Xu, Yancheng Liang, Chao Yu, Yu Wang, and Yi Wu. <a href="https://arxiv.org/abs/2310.03354">Fictitious Cross-Play: Learning Global Nash Equilibrium in Mixed Cooperative-Competitive Games</a>. <i>AAMAS</i>, pp. 1053–1061, 2023.</li>
+        <li id="ref-game-theory">Martin J. Osborne and Ariel Rubinstein. <i>A Course in Game Theory</i>. MIT Press, 1994.</li>
+        <li id="ref-psro">Marc Lanctot, Vinicius Zambaldi, Audrunas Gruslys, Angeliki Lazaridou, Karl Tuyls, Julien Pérolat, David Silver, and Thore Graepel. <a href="https://arxiv.org/abs/1711.00832">A Unified Game-Theoretic Approach to Multiagent Reinforcement Learning</a>. <i>NeurIPS</i>, 2017.</li>
+        <li id="ref-gee">Tianxu An, Joonho Lee, Marko Bjelonic, Flavio De Vincenti, and Marco Hutter. <a href="https://arxiv.org/abs/2402.18345">Solving Multi-Entity Robotic Problems Using Permutation Invariant Neural Networks</a>. arXiv:2402.18345, 2024.</li>
+        <li id="ref-smp">Yuxuan Mu, Ziyu Zhang, Yi Shi, Dun Yang, Minami Matsumoto, Kotaro Imamura, Guy Tevet, Chuan Guo, Michael Taylor, Chang Shu, Pengcheng Xi, and Xue Bin Peng. <a href="https://doi.org/10.1145/3811282">SMP: Reusable Score-Matching Motion Priors for Physics-Based Character Control</a>. <i>ACM Transactions on Graphics</i>, 45(4), 2026.</li>
+      </ol>
     </section>
 
     <footer><span>Balanced Population Evolution</span><span>Coordinated teamplay in multi-agent robot soccer</span></footer>
