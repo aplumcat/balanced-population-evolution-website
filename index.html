@@ -182,8 +182,8 @@
   <main>
     <section class="hero" id="home">
       <div class="hero-video-wrap" id="heroWrap">
-        <video id="heroVid0" muted playsinline preload="none" class="active" data-src="videos/g1/3v3-passsequence.mp4" data-mobile-src="videos/g1/3v3-passsequence-mobile.mp4" poster="videos/g1/3v3-passsequence.jpg"></video>
-        <video id="heroVid1" muted playsinline preload="none" data-src="videos/q1/hero-3v3.mp4"></video>
+        <video id="heroVid0" muted playsinline preload="none" class="active" data-src="videos/q1/hero-3v3.mp4" poster="videos/q1/01-3v3-16s-31s.jpg"></video>
+        <video id="heroVid1" muted playsinline preload="none" data-src="videos/g1/3v3-passsequence.mp4" data-mobile-src="videos/g1/3v3-passsequence-mobile.mp4"></video>
       </div>
       <div class="hero-shade"><div class="hero-copy show" id="heroCopy">
         <h1>
@@ -491,9 +491,10 @@
     });
 
     const vids = [document.getElementById('heroVid0'), document.getElementById('heroVid1')];
-    if (matchMedia('(max-width:800px), (max-width:1050px) and (max-height:600px)').matches) {
-      vids[0].dataset.src = vids[0].dataset.mobileSrc;
-    }
+    const useMobileHero = matchMedia('(max-width:800px), (max-width:1050px) and (max-height:600px)').matches;
+    if (useMobileHero) vids.forEach(video => {
+      if (video.dataset.mobileSrc) video.dataset.src = video.dataset.mobileSrc;
+    });
     let activeIdx = 0, heroVisible = false;
     function switchHero(sourceIndex) {
       if (sourceIndex !== activeIdx) return;
